@@ -1,0 +1,14 @@
+[gd_resource type="Resource" script_class="CombatAction" format=3 uid="uid://5mnwy7mpv8uw"]
+
+[ext_resource type="Script" uid="uid://byfv3jgs86mqb" path="res://combat/data/combat_action.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = "blink"
+display_name = "Blink"
+description = "Teleport to a tile within Chebyshev range."
+windup_points = 2
+technique_type = 4
+stability = 2
+interrupt_value = 2
+range_tiles = 5

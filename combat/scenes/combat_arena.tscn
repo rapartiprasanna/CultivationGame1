@@ -1,0 +1,208 @@
+[gd_scene format=3 uid="uid://bgp0f3g3r1m3y"]
+
+[ext_resource type="Script" uid="uid://b8vorxbmbhw8t" path="res://combat/scenes/combat_arena.gd" id="1_combat_arena"]
+[ext_resource type="Script" uid="uid://cbku34wp2sv3k" path="res://combat/core/combat_turn_manager.gd" id="2_turn_manager"]
+[ext_resource type="Script" uid="uid://0ycit7f17m4s" path="res://combat/ui/combat_grid_view.gd" id="3_grid_view"]
+[ext_resource type="Script" uid="uid://rvafk7ptd4ti" path="res://combat/ui/combat_planning_sidebar.gd" id="4_sidebar"]
+
+[node name="CombatArena" type="Node2D" unique_id=1415487556]
+script = ExtResource("1_combat_arena")
+
+[node name="TurnManager" type="Node" parent="." unique_id=34095259]
+script = ExtResource("2_turn_manager")
+
+[node name="CanvasLayer" type="CanvasLayer" parent="." unique_id=378397861]
+
+[node name="HUD" type="Control" parent="CanvasLayer" unique_id=1075365017]
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+
+[node name="Background" type="ColorRect" parent="CanvasLayer/HUD" unique_id=939314111]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+color = Color(0.1, 0.09, 0.09, 1)
+
+[node name="MainMargin" type="MarginContainer" parent="CanvasLayer/HUD" unique_id=1285157020]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+theme_override_constants/margin_left = 16
+theme_override_constants/margin_top = 16
+theme_override_constants/margin_right = 16
+theme_override_constants/margin_bottom = 16
+
+[node name="MainHBox" type="HBoxContainer" parent="CanvasLayer/HUD/MainMargin" unique_id=2000505802]
+layout_mode = 2
+theme_override_constants/separation = 16
+
+[node name="LeftColumn" type="VBoxContainer" parent="CanvasLayer/HUD/MainMargin/MainHBox" unique_id=219537583]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_constants/separation = 10
+
+[node name="HeaderRow" type="HBoxContainer" parent="CanvasLayer/HUD/MainMargin/MainHBox/LeftColumn" unique_id=329336842]
+layout_mode = 2
+
+[node name="TitleLabel" type="Label" parent="CanvasLayer/HUD/MainMargin/MainHBox/LeftColumn/HeaderRow" unique_id=467939091]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_font_sizes/font_size = 22
+text = "Combat Arena"
+
+[node name="EncounterLabel" type="Label" parent="CanvasLayer/HUD/MainMargin/MainHBox/LeftColumn/HeaderRow" unique_id=597578340]
+unique_name_in_owner = true
+layout_mode = 2
+text = "Encounter: —"
+horizontal_alignment = 2
+
+[node name="StatusLabel" type="Label" parent="CanvasLayer/HUD/MainMargin/MainHBox/LeftColumn" unique_id=164419835]
+unique_name_in_owner = true
+layout_mode = 2
+text = "Status"
+autowrap_mode = 2
+
+[node name="GridCenter" type="CenterContainer" parent="CanvasLayer/HUD/MainMargin/MainHBox/LeftColumn" unique_id=564803511]
+layout_mode = 2
+size_flags_vertical = 3
+
+[node name="CombatGridView" type="Control" parent="CanvasLayer/HUD/MainMargin/MainHBox/LeftColumn/GridCenter" unique_id=2141324247]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(398, 398)
+layout_mode = 2
+script = ExtResource("3_grid_view")
+
+[node name="LogPanel" type="PanelContainer" parent="CanvasLayer/HUD/MainMargin/MainHBox/LeftColumn" unique_id=1767771289]
+custom_minimum_size = Vector2(0, 140)
+layout_mode = 2
+
+[node name="LogMargin" type="MarginContainer" parent="CanvasLayer/HUD/MainMargin/MainHBox/LeftColumn/LogPanel" unique_id=681570056]
+layout_mode = 2
+theme_override_constants/margin_left = 8
+theme_override_constants/margin_top = 6
+theme_override_constants/margin_right = 8
+theme_override_constants/margin_bottom = 6
+
+[node name="LogVBox" type="VBoxContainer" parent="CanvasLayer/HUD/MainMargin/MainHBox/LeftColumn/LogPanel/LogMargin" unique_id=109661130]
+layout_mode = 2
+
+[node name="LogHeader" type="Label" parent="CanvasLayer/HUD/MainMargin/MainHBox/LeftColumn/LogPanel/LogMargin/LogVBox" unique_id=838540362]
+layout_mode = 2
+text = "Combat Log"
+
+[node name="CombatLogList" type="ItemList" parent="CanvasLayer/HUD/MainMargin/MainHBox/LeftColumn/LogPanel/LogMargin/LogVBox" unique_id=1654310846]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_vertical = 3
+
+[node name="CombatPlanningSidebar" type="PanelContainer" parent="CanvasLayer/HUD/MainMargin/MainHBox" unique_id=42388027]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(320, 0)
+layout_mode = 2
+script = ExtResource("4_sidebar")
+
+[node name="SidebarMargin" type="MarginContainer" parent="CanvasLayer/HUD/MainMargin/MainHBox/CombatPlanningSidebar" unique_id=1539076285]
+layout_mode = 2
+theme_override_constants/margin_left = 12
+theme_override_constants/margin_top = 12
+theme_override_constants/margin_right = 12
+theme_override_constants/margin_bottom = 12
+
+[node name="SidebarVBox" type="VBoxContainer" parent="CanvasLayer/HUD/MainMargin/MainHBox/CombatPlanningSidebar/SidebarMargin" unique_id=738924367]
+layout_mode = 2
+theme_override_constants/separation = 8
+
+[node name="PhaseLabel" type="Label" parent="CanvasLayer/HUD/MainMargin/MainHBox/CombatPlanningSidebar/SidebarMargin/SidebarVBox" unique_id=1001180702]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_font_sizes/font_size = 18
+text = "Phase: Planning"
+
+[node name="HpLabel" type="Label" parent="CanvasLayer/HUD/MainMargin/MainHBox/CombatPlanningSidebar/SidebarMargin/SidebarVBox" unique_id=112753226]
+unique_name_in_owner = true
+layout_mode = 2
+text = "HP: —"
+
+[node name="PointsLabel" type="Label" parent="CanvasLayer/HUD/MainMargin/MainHBox/CombatPlanningSidebar/SidebarMargin/SidebarVBox" unique_id=1799474560]
+unique_name_in_owner = true
+layout_mode = 2
+text = "Points: —"
+
+[node name="FloatingLabel" type="Label" parent="CanvasLayer/HUD/MainMargin/MainHBox/CombatPlanningSidebar/SidebarMargin/SidebarVBox" unique_id=783823025]
+unique_name_in_owner = true
+layout_mode = 2
+text = "Floating: —"
+
+[node name="ModeRow" type="HBoxContainer" parent="CanvasLayer/HUD/MainMargin/MainHBox/CombatPlanningSidebar/SidebarMargin/SidebarVBox" unique_id=2078895003]
+layout_mode = 2
+
+[node name="ModeCaption" type="Label" parent="CanvasLayer/HUD/MainMargin/MainHBox/CombatPlanningSidebar/SidebarMargin/SidebarVBox/ModeRow" unique_id=1724848419]
+layout_mode = 2
+size_flags_horizontal = 3
+text = "Default mode"
+
+[node name="ModeOption" type="OptionButton" parent="CanvasLayer/HUD/MainMargin/MainHBox/CombatPlanningSidebar/SidebarMargin/SidebarVBox/ModeRow" unique_id=1294713086]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(140, 0)
+layout_mode = 2
+
+[node name="SkillsHeader" type="Label" parent="CanvasLayer/HUD/MainMargin/MainHBox/CombatPlanningSidebar/SidebarMargin/SidebarVBox" unique_id=1230939977]
+layout_mode = 2
+text = "Skills"
+
+[node name="PaletteBox" type="VBoxContainer" parent="CanvasLayer/HUD/MainMargin/MainHBox/CombatPlanningSidebar/SidebarMargin/SidebarVBox" unique_id=1032214591]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_constants/separation = 4
+
+[node name="DetailLabel" type="Label" parent="CanvasLayer/HUD/MainMargin/MainHBox/CombatPlanningSidebar/SidebarMargin/SidebarVBox" unique_id=2097329844]
+unique_name_in_owner = true
+layout_mode = 2
+text = "Select a skill."
+autowrap_mode = 3
+
+[node name="QueueHeader" type="Label" parent="CanvasLayer/HUD/MainMargin/MainHBox/CombatPlanningSidebar/SidebarMargin/SidebarVBox" unique_id=1942519971]
+layout_mode = 2
+text = "Action Queue"
+
+[node name="QueueList" type="ItemList" parent="CanvasLayer/HUD/MainMargin/MainHBox/CombatPlanningSidebar/SidebarMargin/SidebarVBox" unique_id=2040190994]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 120)
+layout_mode = 2
+size_flags_vertical = 3
+
+[node name="QueueButtons" type="HBoxContainer" parent="CanvasLayer/HUD/MainMargin/MainHBox/CombatPlanningSidebar/SidebarMargin/SidebarVBox" unique_id=1467924736]
+layout_mode = 2
+theme_override_constants/separation = 8
+
+[node name="UndoButton" type="Button" parent="CanvasLayer/HUD/MainMargin/MainHBox/CombatPlanningSidebar/SidebarMargin/SidebarVBox/QueueButtons" unique_id=1353846026]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+text = "Undo"
+
+[node name="ClearButton" type="Button" parent="CanvasLayer/HUD/MainMargin/MainHBox/CombatPlanningSidebar/SidebarMargin/SidebarVBox/QueueButtons" unique_id=1168266454]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+text = "Clear"
+
+[node name="LockInButton" type="Button" parent="CanvasLayer/HUD/MainMargin/MainHBox/CombatPlanningSidebar/SidebarMargin/SidebarVBox" unique_id=17951335]
+unique_name_in_owner = true
+layout_mode = 2
+text = "Lock In"
+
+[node name="RetreatButton" type="Button" parent="CanvasLayer/HUD/MainMargin/MainHBox/CombatPlanningSidebar/SidebarMargin/SidebarVBox" unique_id=1609695984]
+unique_name_in_owner = true
+layout_mode = 2
+text = "Retreat to Hub"

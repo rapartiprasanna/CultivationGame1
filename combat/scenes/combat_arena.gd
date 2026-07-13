@@ -1,0 +1,319 @@
+extends Node2D
+
+enum TargetingMode {
+	NONE,
+	WALK,
+	BLINK,
+	BEAM,
+}
+
+@onready var turn_manager: CombatTurnManager = $TurnManager
+@onready var grid_view: CombatGridView = %CombatGridView
+@onready var sidebar: CombatPlanningSidebar = %CombatPlanningSidebar
+@onready var log_list: ItemList = %CombatLogList
+@onready var status_label: Label = %StatusLabel
+@onready var encounter_label: Label = %EncounterLabel
+
+var _has_returned: bool = false
+var _targeting_mode: TargetingMode = TargetingMode.NONE
+var _selected_action: CombatAction = null
+var _last_log_count: int = 0
+
+
+func _ready() -> void:
+	_setup_encounter()
+	_connect_signals()
+	_setup_palette()
+	encounter_label.text = "Encounter: %s" % GameStateManager.active_encounter_id
+	status_label.text = "Plan your turn, then Lock In."
+	_refresh_all_views()
+
+
+func _setup_encounter() -> void:
+	var encounter_id := GameStateManager.active_encounter_id
+	if encounter_id.is_empty():
+		encounter_id = "mountain_gate_1v1"
+	var player := EncounterCatalog.build_player()
+	var enemies := EncounterCatalog.build_enemies(encounter_id)
+	turn_manager.setup_demo_encounter(player, enemies)
+
+
+func _setup_palette() -> void:
+	var actions: Array[CombatAction] = []
+	for action_id in turn_manager.get_starter_action_ids():
+		var action := turn_manager.get_action(action_id)
+		if action != null:
+			actions.append(action)
+	sidebar.setup_palette(actions)
+
+
+func _connect_signals() -> void:
+	turn_manager.combat_log_message.connect(_on_combat_log_message)
+	turn_manager.combat_finished.connect(_on_combat_finished)
+	turn_manager.queue_updated.connect(_on_queue_updated)
+	turn_manager.phase_changed.connect(_on_phase_changed)
+
+	grid_view.tile_clicked.connect(_on_tile_clicked)
+
+	sidebar.action_button_pressed.connect(_on_action_button_pressed)
+	sidebar.undo_pressed.connect(_on_undo_pressed)
+	sidebar.clear_pressed.connect(_on_clear_pressed)
+	sidebar.lock_in_pressed.connect(_on_lock_in_pressed)
+	sidebar.retreat_pressed.connect(_on_retreat_pressed)
+	sidebar.default_mode_changed.connect(_on_default_mode_changed)
+
+
+func _refresh_all_views() -> void:
+	sidebar.set_phase(turn_manager.phase)
+	sidebar.refresh_from_player(turn_manager.get_player(), _selected_action)
+	grid_view.refresh_units(turn_manager.combatants)
+	_refresh_targeting_highlights()
+
+
+func _on_queue_updated(_combatant_id: String) -> void:
+	_refresh_all_views()
+
+
+func _on_phase_changed(new_phase: CombatEnums.CombatPhase) -> void:
+	if new_phase == CombatEnums.CombatPhase.PLANNING:
+		_clear_targeting()
+	_refresh_all_views()
+
+
+func _on_combat_log_message(message: String) -> void:
+	status_label.text = message
+	log_list.add_item(message)
+	_last_log_count += 1
+	if _last_log_count > 80:
+		log_list.remove_item(0)
+		_last_log_count -= 1
+	log_list.select(log_list.item_count - 1)
+	log_list.ensure_current_is_visible()
+
+
+func _on_combat_finished(player_won: bool) -> void:
+	status_label.text = "Combat finished — %s." % ("Victory" if player_won else "Defeat")
+	_return_with_receipt(player_won)
+
+
+func _on_action_button_pressed(action_id: String) -> void:
+	if turn_manager.phase != CombatEnums.CombatPhase.PLANNING:
+		return
+
+	var action := turn_manager.get_action(action_id)
+	if action == null:
+		return
+
+	_selected_action = action
+	sidebar.refresh_from_player(turn_manager.get_player(), _selected_action)
+
+	match action.technique_type:
+		CombatEnums.TechniqueType.MELEE:
+			_queue_punch(action)
+		CombatEnums.TechniqueType.BLOCK:
+			_queue_simple(action)
+		CombatEnums.TechniqueType.MOVE:
+			_begin_targeting(TargetingMode.WALK, "Click a tile to Walk toward (Manhattan path).")
+		CombatEnums.TechniqueType.TELEPORT:
+			_begin_targeting(TargetingMode.BLINK, "Click a tile within Blink range (Chebyshev 4).")
+		CombatEnums.TechniqueType.RANGED_LINE:
+			_begin_targeting(TargetingMode.BEAM, "Click a tile to aim Qi Beam direction.")
+		_:
+			_clear_targeting()
+
+
+func _queue_punch(action: CombatAction) -> void:
+	var queued := QueuedCombatAction.new()
+	queued.action = action
+	queued.target_combatant_id = turn_manager.get_primary_enemy_id()
+	if turn_manager.queue_action_for_player(queued):
+		var player := turn_manager.get_player()
+		if player != null and not queued.target_combatant_id.is_empty():
+			player.last_target_id = queued.target_combatant_id
+	_clear_targeting()
+	_refresh_all_views()
+
+
+func _queue_simple(action: CombatAction) -> void:
+	var queued := QueuedCombatAction.new()
+	queued.action = action
+	turn_manager.queue_action_for_player(queued)
+	_clear_targeting()
+	_refresh_all_views()
+
+
+func _begin_targeting(mode: TargetingMode, hint: String) -> void:
+	_targeting_mode = mode
+	sidebar.set_targeting_hint(hint)
+	_refresh_targeting_highlights()
+
+
+func _clear_targeting() -> void:
+	_targeting_mode = TargetingMode.NONE
+	grid_view.clear_highlights()
+
+
+func _on_tile_clicked(tile: Vector2i) -> void:
+	if turn_manager.phase != CombatEnums.CombatPhase.PLANNING:
+		return
+	if _targeting_mode == TargetingMode.NONE or _selected_action == null:
+		return
+
+	match _targeting_mode:
+		TargetingMode.WALK:
+			_queue_walk(tile)
+		TargetingMode.BLINK:
+			_queue_blink(tile)
+		TargetingMode.BEAM:
+			_queue_beam(tile)
+
+
+func _queue_walk(destination: Vector2i) -> void:
+	var origin := turn_manager.get_player_planned_position()
+	if destination == origin:
+		status_label.text = "Already on that tile."
+		return
+
+	var full_path := GridUtils.get_manhattan_path(origin, destination)
+	if full_path.is_empty():
+		return
+
+	var player := turn_manager.get_player()
+	if player == null:
+		return
+
+	var remaining := player.get_remaining_points()
+	var tiles_to_walk: int = mini(full_path.size(), remaining)
+	if tiles_to_walk <= 0:
+		status_label.text = "Not enough points to Walk."
+		return
+
+	var trimmed: Array[Vector2i] = []
+	for index in tiles_to_walk:
+		trimmed.append(full_path[index])
+
+	var queued := QueuedCombatAction.new()
+	queued.action = _selected_action
+	queued.movement_path = trimmed
+	queued.target_combatant_id = turn_manager.get_primary_enemy_id()
+	turn_manager.queue_action_for_player(queued)
+	_clear_targeting()
+	_refresh_all_views()
+
+
+func _queue_blink(destination: Vector2i) -> void:
+	var queued := QueuedCombatAction.new()
+	queued.action = _selected_action
+	queued.target_grid_position = destination
+	turn_manager.queue_action_for_player(queued)
+	_clear_targeting()
+	_refresh_all_views()
+
+
+func _queue_beam(aim_tile: Vector2i) -> void:
+	var origin := turn_manager.get_player_planned_position()
+	var delta := aim_tile - origin
+	if delta == Vector2i.ZERO:
+		status_label.text = "Aim Beam at a different tile."
+		return
+
+	var direction := Vector2i(signi(delta.x), signi(delta.y))
+	# Prefer cardinal when both axes differ (click bias toward larger axis).
+	if direction.x != 0 and direction.y != 0:
+		if absi(delta.x) >= absi(delta.y):
+			direction = Vector2i(signi(delta.x), 0)
+		else:
+			direction = Vector2i(0, signi(delta.y))
+
+	var queued := QueuedCombatAction.new()
+	queued.action = _selected_action
+	queued.beam_direction = direction
+	turn_manager.queue_action_for_player(queued)
+	_clear_targeting()
+	_refresh_all_views()
+
+
+func _refresh_targeting_highlights() -> void:
+	grid_view.clear_highlights()
+	if _targeting_mode == TargetingMode.NONE or _selected_action == null:
+		return
+
+	var origin := turn_manager.get_player_planned_position()
+	var highlights: Dictionary = {}
+
+	match _targeting_mode:
+		TargetingMode.WALK:
+			highlights[origin] = Color(0.35, 0.55, 0.85, 0.85)
+			for y in turn_manager.grid_size.y:
+				for x in turn_manager.grid_size.x:
+					var tile := Vector2i(x, y)
+					if tile == origin:
+						continue
+					highlights[tile] = Color(0.25, 0.45, 0.3, 0.7)
+		TargetingMode.BLINK:
+			highlights[origin] = Color(0.35, 0.55, 0.85, 0.85)
+			for y in turn_manager.grid_size.y:
+				for x in turn_manager.grid_size.x:
+					var tile := Vector2i(x, y)
+					if tile == origin:
+						continue
+					if GridUtils.is_within_chebyshev_range(origin, tile, _selected_action.range_tiles):
+						highlights[tile] = Color(0.2, 0.65, 0.35, 0.75)
+					else:
+						highlights[tile] = Color(0.55, 0.2, 0.2, 0.55)
+		TargetingMode.BEAM:
+			highlights[origin] = Color(0.35, 0.55, 0.85, 0.85)
+			for direction in GridUtils.CARDINAL_DIRECTIONS:
+				var line := GridUtils.get_line_tiles(origin, direction, _selected_action.beam_length_tiles)
+				for tile in line:
+					if GridUtils.is_within_bounds(tile, turn_manager.grid_size):
+						highlights[tile] = Color(0.75, 0.55, 0.2, 0.75)
+
+	grid_view.set_highlights(highlights)
+
+
+func _on_undo_pressed() -> void:
+	turn_manager.undo_last_player_action()
+	_clear_targeting()
+	_refresh_all_views()
+
+
+func _on_clear_pressed() -> void:
+	turn_manager.clear_player_queue()
+	_clear_targeting()
+	_refresh_all_views()
+
+
+func _on_lock_in_pressed() -> void:
+	_clear_targeting()
+	status_label.text = "Resolving turn…"
+	turn_manager.lock_in_turn()
+	_refresh_all_views()
+
+
+func _on_default_mode_changed(mode: CombatEnums.DefaultMode) -> void:
+	turn_manager.set_player_default_mode(mode)
+
+
+func _on_retreat_pressed() -> void:
+	_return_with_receipt(false)
+
+
+func _return_with_receipt(player_won: bool) -> void:
+	if _has_returned:
+		return
+	_has_returned = true
+
+	var player: CombatantState = turn_manager.get_player()
+	var hp_remaining: int = player.current_hp if player != null else 0
+	var hp_max: int = player.max_hp if player != null else 0
+	var karma_reward: int = 5 if player_won else 0
+
+	var receipt: CombatReceipt = CombatReceipt.create(
+		GameStateManager.active_encounter_id,
+		player_won,
+		hp_remaining,
+		hp_max,
+		karma_reward
+	)
+	GameStateManager.finish_combat(receipt)

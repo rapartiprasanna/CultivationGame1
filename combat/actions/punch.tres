@@ -1,0 +1,15 @@
+[gd_resource type="Resource" script_class="CombatAction" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://combat/data/combat_action.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = "punch"
+display_name = "Punch"
+description = "Basic melee strike against an adjacent target."
+windup_points = 1
+duration_points = 0
+technique_type = 0
+technique_power = 1.0
+stability = 1
+range_tiles = 1

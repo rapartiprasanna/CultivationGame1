@@ -1,0 +1,18 @@
+[gd_resource type="Resource" script_class="CombatAction" format=3 uid="uid://cq3aa4n2x8tb4"]
+
+[ext_resource type="Script" uid="uid://byfv3jgs86mqb" path="res://combat/data/combat_action.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = "beam"
+display_name = "Qi Beam"
+description = "Sustained line attack; damages each duration tick. Partial block penetration."
+windup_points = 2
+duration_points = 2
+technique_type = 1
+technique_power = 2.8
+stability = 4
+interrupt_value = 1
+penetration = 0.35
+range_tiles = 4
+beam_length_tiles = 4

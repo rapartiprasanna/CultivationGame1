@@ -1,0 +1,158 @@
+[gd_scene format=3 uid="uid://beuwinanbu4rc"]
+
+[ext_resource type="Script" uid="uid://dt4ue721og74p" path="res://scenes/home_hub/home_hub.gd" id="1_home_hub"]
+[ext_resource type="PackedScene" uid="uid://dgxo3c75b53g7" path="res://ui/overlays/settings_overlay.tscn" id="2_settings"]
+[ext_resource type="PackedScene" uid="uid://cq2i52pln2mhc" path="res://ui/overlays/player_profile_panel.tscn" id="3_profile"]
+[ext_resource type="PackedScene" uid="uid://bvb80y34bx26s" path="res://ui/overlays/chronicle_calendar_panel.tscn" id="4_calendar"]
+[ext_resource type="PackedScene" uid="uid://bbggidpawmyro" path="res://ui/overlays/shop_overlay.tscn" id="5_shop"]
+
+[node name="HomeHub" type="Control" unique_id=56234826]
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+script = ExtResource("1_home_hub")
+
+[node name="MountainBackground" type="ColorRect" parent="." unique_id=746394010]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+color = Color(0.12, 0.22, 0.16, 1)
+
+[node name="SkyBand" type="ColorRect" parent="." unique_id=627019883]
+layout_mode = 1
+anchors_preset = 10
+anchor_right = 1.0
+offset_bottom = 180.0
+grow_horizontal = 2
+color = Color(0.28, 0.38, 0.48, 1)
+
+[node name="PeakSilhouette" type="ColorRect" parent="." unique_id=765805862]
+layout_mode = 1
+anchors_preset = 7
+anchor_left = 0.5
+anchor_top = 1.0
+anchor_right = 0.5
+anchor_bottom = 1.0
+offset_left = -280.0
+offset_top = -360.0
+offset_right = 280.0
+grow_horizontal = 2
+grow_vertical = 0
+color = Color(0.07, 0.14, 0.1, 1)
+
+[node name="MountainTitle" type="Label" parent="." unique_id=2115202705]
+layout_mode = 1
+anchors_preset = 5
+anchor_left = 0.5
+anchor_right = 0.5
+offset_left = -180.0
+offset_top = 24.0
+offset_right = 180.0
+offset_bottom = 64.0
+grow_horizontal = 2
+theme_override_font_sizes/font_size = 30
+text = "Sect Mountain"
+horizontal_alignment = 1
+
+[node name="HotspotLayer" type="Control" parent="." unique_id=1173901945]
+unique_name_in_owner = true
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+
+[node name="PersistentOverlay" type="PanelContainer" parent="." unique_id=174837147]
+layout_mode = 1
+anchors_preset = 1
+anchor_left = 1.0
+anchor_right = 1.0
+offset_left = -360.0
+offset_top = 16.0
+offset_right = -16.0
+offset_bottom = 72.0
+grow_horizontal = 0
+
+[node name="MarginContainer" type="MarginContainer" parent="PersistentOverlay" unique_id=1313150825]
+layout_mode = 2
+theme_override_constants/margin_left = 8
+theme_override_constants/margin_top = 8
+theme_override_constants/margin_right = 8
+theme_override_constants/margin_bottom = 8
+
+[node name="HBoxContainer" type="HBoxContainer" parent="PersistentOverlay/MarginContainer" unique_id=1975724294]
+layout_mode = 2
+theme_override_constants/separation = 8
+alignment = 2
+
+[node name="SettingsButton" type="Button" parent="PersistentOverlay/MarginContainer/HBoxContainer" unique_id=734837997]
+unique_name_in_owner = true
+layout_mode = 2
+text = "Settings"
+
+[node name="ProfileButton" type="Button" parent="PersistentOverlay/MarginContainer/HBoxContainer" unique_id=367580018]
+unique_name_in_owner = true
+layout_mode = 2
+text = "Profile"
+
+[node name="CalendarButton" type="Button" parent="PersistentOverlay/MarginContainer/HBoxContainer" unique_id=905358832]
+unique_name_in_owner = true
+layout_mode = 2
+text = "Chronicle"
+
+[node name="MainMenuButton" type="Button" parent="PersistentOverlay/MarginContainer/HBoxContainer" unique_id=1532661944]
+unique_name_in_owner = true
+layout_mode = 2
+text = "Main Menu"
+
+[node name="InfoPanel" type="PanelContainer" parent="." unique_id=506750603]
+layout_mode = 1
+anchors_preset = 12
+anchor_top = 1.0
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_top = -96.0
+grow_horizontal = 2
+grow_vertical = 0
+
+[node name="MarginContainer" type="MarginContainer" parent="InfoPanel" unique_id=173845750]
+layout_mode = 2
+theme_override_constants/margin_left = 20
+theme_override_constants/margin_top = 12
+theme_override_constants/margin_right = 20
+theme_override_constants/margin_bottom = 12
+
+[node name="LocationInfoLabel" type="Label" parent="InfoPanel/MarginContainer" unique_id=1125836762]
+unique_name_in_owner = true
+layout_mode = 2
+text = "Select a location on the mountain."
+autowrap_mode = 2
+
+[node name="SettingsOverlay" parent="." unique_id=85068422 instance=ExtResource("2_settings")]
+unique_name_in_owner = true
+layout_mode = 1
+
+[node name="PlayerProfilePanel" parent="." unique_id=1771030375 instance=ExtResource("3_profile")]
+unique_name_in_owner = true
+layout_mode = 1
+
+[node name="ChronicleCalendarPanel" parent="." unique_id=826159038 instance=ExtResource("4_calendar")]
+unique_name_in_owner = true
+layout_mode = 1
+
+[node name="ShopOverlay" parent="." unique_id=33913574 instance=ExtResource("5_shop")]
+unique_name_in_owner = true
+layout_mode = 1
+
+[connection signal="pressed" from="PersistentOverlay/MarginContainer/HBoxContainer/SettingsButton" to="." method="_on_settings_button_pressed"]
+[connection signal="pressed" from="PersistentOverlay/MarginContainer/HBoxContainer/ProfileButton" to="." method="_on_profile_button_pressed"]
+[connection signal="pressed" from="PersistentOverlay/MarginContainer/HBoxContainer/CalendarButton" to="." method="_on_calendar_button_pressed"]
+[connection signal="pressed" from="PersistentOverlay/MarginContainer/HBoxContainer/MainMenuButton" to="." method="_on_main_menu_button_pressed"]

@@ -1,0 +1,66 @@
+class_name HubLocationCatalog
+extends RefCounted
+
+
+static func get_demo_locations() -> Array[HubLocationData]:
+	return [
+		_create(
+			"training_grounds",
+			"Training Grounds",
+			"Practice forms and basic cultivation drills.",
+			Vector2(0.28, 0.62),
+			GameEnums.HubContentType.DIALOGUE,
+			"training_grounds_intro"
+		),
+		_create(
+			"elders_pavilion",
+			"Elder's Pavilion",
+			"Seek guidance from the sect elder.",
+			Vector2(0.52, 0.38),
+			GameEnums.HubContentType.DIALOGUE,
+			"elder_audience"
+		),
+		_create(
+			"mountain_gate",
+			"Mountain Gate",
+			"A guarded path where rivals sometimes challenge disciples.",
+			Vector2(0.74, 0.58),
+			GameEnums.HubContentType.COMBAT,
+			"mountain_gate_1v1"
+		),
+		_create(
+			"outer_slope",
+			"Outer Slope",
+			"Two watchers guard the trail. Expect a harder skirmish.",
+			Vector2(0.82, 0.42),
+			GameEnums.HubContentType.COMBAT,
+			"mountain_gate_1v2"
+		),
+		_create(
+			"market_path",
+			"Market Path",
+			"A trail leading toward traveling merchants.",
+			Vector2(0.42, 0.78),
+			GameEnums.HubContentType.SHOP,
+			"market_visit"
+		),
+	]
+
+
+static func _create(
+	location_id: String,
+	display_name: String,
+	description: String,
+	anchor_position: Vector2,
+	content_type: GameEnums.HubContentType,
+	trigger_id: String
+) -> HubLocationData:
+	var location := HubLocationData.new()
+	location.id = location_id
+	location.display_name = display_name
+	location.description = description
+	location.anchor_position = anchor_position
+	location.content_type = content_type
+	location.narrative_trigger_id = trigger_id
+	location.is_unlocked = true
+	return location

@@ -1,0 +1,166 @@
+class_name CombatGridView
+extends Control
+
+## Renders the 8×8 arena and forwards tile clicks for Walk / Blink / Beam targeting.
+
+signal tile_clicked(tile: Vector2i)
+
+const TILE_SIZE := 48
+const GAP := 2
+const COLOR_TILE_A := Color(0.42, 0.38, 0.32, 1.0)
+const COLOR_TILE_B := Color(0.28, 0.25, 0.22, 1.0)
+const COLOR_GRID_BORDER := Color(0.65, 0.58, 0.45, 1.0)
+
+var grid_size: Vector2i = Vector2i(8, 8)
+var _tile_panels: Dictionary = {}
+var _tile_buttons: Dictionary = {}
+var _highlights: Dictionary = {}
+var _unit_markers: Dictionary = {}
+
+
+func _ready() -> void:
+	custom_minimum_size = Vector2(
+		grid_size.x * (TILE_SIZE + GAP) - GAP + 4,
+		grid_size.y * (TILE_SIZE + GAP) - GAP + 4
+	)
+	_build_tiles()
+	queue_redraw()
+
+
+func _draw() -> void:
+	var board_size := Vector2(
+		grid_size.x * (TILE_SIZE + GAP) - GAP,
+		grid_size.y * (TILE_SIZE + GAP) - GAP
+	)
+	draw_rect(Rect2(Vector2(-2, -2), board_size + Vector2(4, 4)), COLOR_GRID_BORDER, false, 2.0)
+
+
+func _build_tiles() -> void:
+	for child in get_children():
+		child.queue_free()
+	_tile_panels.clear()
+	_tile_buttons.clear()
+
+	for y in grid_size.y:
+		for x in grid_size.x:
+			var tile := Vector2i(x, y)
+			var panel := Panel.new()
+			panel.position = Vector2(x * (TILE_SIZE + GAP), y * (TILE_SIZE + GAP))
+			panel.size = Vector2(TILE_SIZE, TILE_SIZE)
+			panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			add_child(panel)
+			_tile_panels[tile] = panel
+
+			var button := Button.new()
+			button.focus_mode = Control.FOCUS_NONE
+			button.flat = true
+			button.position = panel.position
+			button.size = panel.size
+			button.tooltip_text = "(%d, %d)" % [x, y]
+			button.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+			button.pressed.connect(_on_tile_pressed.bind(tile))
+			# Transparent click layer; Panel underneath provides the visible tile.
+			button.modulate = Color(1, 1, 1, 0)
+			add_child(button)
+			_tile_buttons[tile] = button
+
+			_paint_tile(tile, _base_color_for(tile))
+
+
+func clear_highlights() -> void:
+	_highlights.clear()
+	_refresh_tile_colors()
+
+
+func set_highlight(tile: Vector2i, color: Color) -> void:
+	_highlights[tile] = color
+	_refresh_tile_colors()
+
+
+func set_highlights(tiles: Dictionary) -> void:
+	_highlights = tiles.duplicate()
+	_refresh_tile_colors()
+
+
+func refresh_units(combatants: Array[CombatantState]) -> void:
+	for marker in _unit_markers.values():
+		if is_instance_valid(marker):
+			marker.queue_free()
+	_unit_markers.clear()
+
+	for combatant in combatants:
+		if not combatant.is_alive():
+			continue
+
+		var marker_root := Control.new()
+		marker_root.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		marker_root.size = Vector2(TILE_SIZE, TILE_SIZE)
+		marker_root.position = Vector2(
+			combatant.grid_position.x * (TILE_SIZE + GAP),
+			combatant.grid_position.y * (TILE_SIZE + GAP)
+		)
+
+		var badge := ColorRect.new()
+		badge.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		badge.position = Vector2(8, 8)
+		badge.size = Vector2(TILE_SIZE - 16, TILE_SIZE - 16)
+		if combatant.is_player:
+			badge.color = Color(0.15, 0.4, 0.65, 0.95)
+		else:
+			badge.color = Color(0.65, 0.2, 0.18, 0.95)
+		marker_root.add_child(badge)
+
+		var marker := Label.new()
+		marker.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		marker.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		marker.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		marker.position = Vector2.ZERO
+		marker.size = Vector2(TILE_SIZE, TILE_SIZE)
+		marker.text = "P" if combatant.is_player else _enemy_marker_label(combatant)
+		marker.add_theme_color_override("font_color", Color.WHITE)
+		marker.add_theme_font_size_override("font_size", 18 if combatant.is_player else 16)
+		marker_root.add_child(marker)
+
+		add_child(marker_root)
+		_unit_markers[combatant.combatant_id] = marker_root
+
+
+func _enemy_marker_label(combatant: CombatantState) -> String:
+	## enemy_1 → E1, enemy_2 → E2, fallback E
+	var digits := ""
+	for character in combatant.combatant_id:
+		if character >= "0" and character <= "9":
+			digits += character
+	if digits.is_empty():
+		return "E"
+	return "E" + digits
+
+
+func _refresh_tile_colors() -> void:
+	for tile in _tile_panels.keys():
+		var color := _base_color_for(tile)
+		if _highlights.has(tile):
+			color = _highlights[tile]
+		_paint_tile(tile, color)
+
+
+func _base_color_for(tile: Vector2i) -> Color:
+	if (tile.x + tile.y) % 2 == 1:
+		return COLOR_TILE_B
+	return COLOR_TILE_A
+
+
+func _paint_tile(tile: Vector2i, color: Color) -> void:
+	var panel: Panel = _tile_panels.get(tile) as Panel
+	if panel == null:
+		return
+	var style := StyleBoxFlat.new()
+	style.bg_color = color
+	style.set_corner_radius_all(4)
+	style.border_color = Color(0.08, 0.07, 0.06, 1.0)
+	style.set_border_width_all(1)
+	panel.add_theme_stylebox_override("panel", style)
+
+
+func _on_tile_pressed(tile: Vector2i) -> void:
+	tile_clicked.emit(tile)

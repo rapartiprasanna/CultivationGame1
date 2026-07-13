@@ -1,0 +1,93 @@
+[gd_scene format=3 uid="uid://cq2i52pln2mhc"]
+
+[ext_resource type="Script" path="res://ui/overlays/player_profile_panel.gd" id="1_profile"]
+
+[node name="PlayerProfilePanel" type="PanelContainer"]
+visible = false
+anchors_preset = 8
+anchor_left = 0.5
+anchor_top = 0.5
+anchor_right = 0.5
+anchor_bottom = 0.5
+offset_left = -220.0
+offset_top = -180.0
+offset_right = 220.0
+offset_bottom = 180.0
+grow_horizontal = 2
+grow_vertical = 2
+script = ExtResource("1_profile")
+
+[node name="MarginContainer" type="MarginContainer" parent="."]
+layout_mode = 2
+theme_override_constants/margin_left = 20
+theme_override_constants/margin_top = 20
+theme_override_constants/margin_right = 20
+theme_override_constants/margin_bottom = 20
+
+[node name="VBoxContainer" type="VBoxContainer" parent="MarginContainer"]
+layout_mode = 2
+theme_override_constants/separation = 10
+
+[node name="TitleLabel" type="Label" parent="MarginContainer/VBoxContainer"]
+layout_mode = 2
+text = "Disciple Profile"
+horizontal_alignment = 1
+
+[node name="NameRow" type="HBoxContainer" parent="MarginContainer/VBoxContainer"]
+layout_mode = 2
+
+[node name="NameCaption" type="Label" parent="MarginContainer/VBoxContainer/NameRow"]
+layout_mode = 2
+size_flags_horizontal = 3
+text = "Name"
+
+[node name="NameValue" type="Label" parent="MarginContainer/VBoxContainer/NameRow"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "Disciple"
+
+[node name="CultivationRow" type="HBoxContainer" parent="MarginContainer/VBoxContainer"]
+layout_mode = 2
+
+[node name="CultivationCaption" type="Label" parent="MarginContainer/VBoxContainer/CultivationRow"]
+layout_mode = 2
+size_flags_horizontal = 3
+text = "Cultivation Level"
+
+[node name="CultivationValue" type="Label" parent="MarginContainer/VBoxContainer/CultivationRow"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "1"
+
+[node name="QiRow" type="HBoxContainer" parent="MarginContainer/VBoxContainer"]
+layout_mode = 2
+
+[node name="QiCaption" type="Label" parent="MarginContainer/VBoxContainer/QiRow"]
+layout_mode = 2
+size_flags_horizontal = 3
+text = "Qi"
+
+[node name="QiValue" type="Label" parent="MarginContainer/VBoxContainer/QiRow"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "100 / 100"
+
+[node name="KarmaRow" type="HBoxContainer" parent="MarginContainer/VBoxContainer"]
+layout_mode = 2
+
+[node name="KarmaCaption" type="Label" parent="MarginContainer/VBoxContainer/KarmaRow"]
+layout_mode = 2
+size_flags_horizontal = 3
+text = "Karma"
+
+[node name="KarmaValue" type="Label" parent="MarginContainer/VBoxContainer/KarmaRow"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "0"
+
+[node name="CloseButton" type="Button" parent="MarginContainer/VBoxContainer"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "Close"
+
+[connection signal="pressed" from="MarginContainer/VBoxContainer/CloseButton" to="." method="_on_close_button_pressed"]

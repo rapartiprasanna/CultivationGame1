@@ -1,0 +1,7 @@
+[gd_scene load_steps=2 format=3 uid="uid://hubhotspotbtn01"]
+
+[ext_resource type="Script" path="res://scenes/home_hub/hub_hotspot_button.gd" id="1_hotspot"]
+
+[node name="HubHotspotButton" type="Button"]
+custom_minimum_size = Vector2(168, 40)
+script = ExtResource("1_hotspot")

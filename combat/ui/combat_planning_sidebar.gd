@@ -1,0 +1,142 @@
+class_name CombatPlanningSidebar
+extends PanelContainer
+
+## Planning-phase controls: points, skill palette, queue, mode, lock-in.
+
+signal action_button_pressed(action_id: String)
+signal undo_pressed
+signal clear_pressed
+signal lock_in_pressed
+signal retreat_pressed
+signal default_mode_changed(mode: CombatEnums.DefaultMode)
+
+
+@onready var phase_label: Label = %PhaseLabel
+@onready var points_label: Label = %PointsLabel
+@onready var floating_label: Label = %FloatingLabel
+@onready var hp_label: Label = %HpLabel
+@onready var detail_label: Label = %DetailLabel
+@onready var queue_list: ItemList = %QueueList
+@onready var palette_box: VBoxContainer = %PaletteBox
+@onready var mode_option: OptionButton = %ModeOption
+@onready var undo_button: Button = %UndoButton
+@onready var clear_button: Button = %ClearButton
+@onready var lock_in_button: Button = %LockInButton
+@onready var retreat_button: Button = %RetreatButton
+
+var _action_buttons: Dictionary = {}
+var _planning_enabled: bool = true
+
+
+func _ready() -> void:
+	mode_option.clear()
+	mode_option.add_item("Defensive", CombatEnums.DefaultMode.DEFENSIVE)
+	mode_option.add_item("Aggressive", CombatEnums.DefaultMode.AGGRESSIVE)
+	mode_option.select(0)
+	mode_option.item_selected.connect(_on_mode_option_selected)
+	undo_button.pressed.connect(func() -> void: undo_pressed.emit())
+	clear_button.pressed.connect(func() -> void: clear_pressed.emit())
+	lock_in_button.pressed.connect(func() -> void: lock_in_pressed.emit())
+	retreat_button.pressed.connect(func() -> void: retreat_pressed.emit())
+
+
+func setup_palette(actions: Array[CombatAction]) -> void:
+	for child in palette_box.get_children():
+		child.queue_free()
+	_action_buttons.clear()
+
+	for action in actions:
+		var button := Button.new()
+		if action.is_movement():
+			button.text = "%s (%d/tile)" % [action.display_name, action.get_total_point_cost()]
+		else:
+			button.text = "%s (%d)" % [action.display_name, action.get_total_point_cost()]
+		button.tooltip_text = action.description
+		button.alignment = HORIZONTAL_ALIGNMENT_LEFT
+		button.pressed.connect(_on_action_pressed.bind(action.id))
+		palette_box.add_child(button)
+		_action_buttons[action.id] = button
+
+
+func set_phase(phase: CombatEnums.CombatPhase) -> void:
+	match phase:
+		CombatEnums.CombatPhase.PLANNING:
+			phase_label.text = "Phase: Planning"
+			_planning_enabled = true
+		CombatEnums.CombatPhase.RESOLVING:
+			phase_label.text = "Phase: Resolving"
+			_planning_enabled = false
+		CombatEnums.CombatPhase.COMPLETE:
+			phase_label.text = "Phase: Complete"
+			_planning_enabled = false
+	_apply_planning_enabled()
+
+
+func refresh_from_player(player: CombatantState, selected_action: CombatAction = null) -> void:
+	if player == null:
+		points_label.text = "Points: —"
+		floating_label.text = "Floating: —"
+		hp_label.text = "HP: —"
+		queue_list.clear()
+		return
+
+	points_label.text = "Points: %d / %d" % [player.allocated_points, player.max_points]
+	floating_label.text = "Floating: %d  |  Remaining: %d" % [
+		player.floating_points,
+		player.get_remaining_points(),
+	]
+	hp_label.text = "HP: %d / %d" % [player.current_hp, player.max_hp]
+
+	if selected_action != null:
+		detail_label.text = "%s — %s (windup %d, duration %d)" % [
+			selected_action.display_name,
+			selected_action.description,
+			selected_action.windup_points,
+			selected_action.duration_points,
+		]
+	else:
+		detail_label.text = "Select a skill, then confirm targeting on the grid if needed."
+
+	queue_list.clear()
+	for index in player.queued_actions.size():
+		var queued: QueuedCombatAction = player.queued_actions[index]
+		var label := "—"
+		if queued.action != null:
+			label = "%d. %s (%d pts)" % [index + 1, queued.action.display_name, queued.get_point_cost()]
+			if queued.action.is_movement() and not queued.movement_path.is_empty():
+				label += " → %s" % str(queued.movement_path.back())
+			elif queued.action.is_teleport():
+				label += " → %s" % str(queued.target_grid_position)
+			elif queued.action.technique_type == CombatEnums.TechniqueType.RANGED_LINE:
+				label += " dir %s" % str(queued.beam_direction)
+		queue_list.add_item(label)
+
+	var mode_index := mode_option.get_item_index(player.default_mode)
+	if mode_index >= 0 and mode_option.selected != mode_index:
+		mode_option.select(mode_index)
+
+	_apply_planning_enabled()
+
+
+func set_targeting_hint(hint: String) -> void:
+	if hint.is_empty():
+		return
+	detail_label.text = hint
+
+
+func _apply_planning_enabled() -> void:
+	for button in _action_buttons.values():
+		(button as Button).disabled = not _planning_enabled
+	undo_button.disabled = not _planning_enabled
+	clear_button.disabled = not _planning_enabled
+	lock_in_button.disabled = not _planning_enabled
+	mode_option.disabled = not _planning_enabled
+
+
+func _on_action_pressed(action_id: String) -> void:
+	action_button_pressed.emit(action_id)
+
+
+func _on_mode_option_selected(index: int) -> void:
+	var mode := mode_option.get_item_id(index) as CombatEnums.DefaultMode
+	default_mode_changed.emit(mode)
