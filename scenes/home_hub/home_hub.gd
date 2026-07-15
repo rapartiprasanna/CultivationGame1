@@ -11,6 +11,9 @@ const HOTSPOT_BUTTON_SCENE: PackedScene = preload("res://scenes/home_hub/hub_hot
 
 
 func _ready() -> void:
+	if not GameStateManager.has_progression_flag(GameStateManager.ARRIVED_AT_SECT_FLAG):
+		GameStateManager.start_dialogue(GameStateManager.INTRO_SCRIPT_ID)
+		return
 	_populate_hotspots()
 	_hide_panels()
 	_refresh_info_after_return()

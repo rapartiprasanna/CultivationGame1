@@ -30,6 +30,12 @@ static func apply(consequence: DialogueConsequence) -> void:
 			profile.cultivation_level + consequence.cultivation_level_delta
 		)
 
+	if consequence.escort_disciple_affection_delta != 0:
+		profile.escort_disciple_affection = maxi(
+			0,
+			profile.escort_disciple_affection + consequence.escort_disciple_affection_delta
+		)
+
 	for flag_name in consequence.set_flags:
 		GameStateManager.set_progression_flag(flag_name, true)
 
@@ -40,3 +46,9 @@ static func apply(consequence: DialogueConsequence) -> void:
 
 	if not consequence.start_combat_encounter_id.is_empty():
 		GameStateManager.queue_combat_after_dialogue(consequence.start_combat_encounter_id)
+
+	if not consequence.next_dialogue_script_id.is_empty():
+		GameStateManager.queue_dialogue(consequence.next_dialogue_script_id)
+
+	if consequence.return_to_main_menu:
+		GameStateManager.queue_return_to_main_menu()

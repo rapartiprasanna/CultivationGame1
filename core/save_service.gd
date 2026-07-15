@@ -102,11 +102,22 @@ static func write_slot(
 static func read_slot(slot_index: int) -> Dictionary:
 	if not slot_exists(slot_index):
 		return {}
-	return _read_json(slot_path(slot_index))
+	return migrate(_read_json(slot_path(slot_index)))
+
+
+## Identity for v1; future payload fields migrate here.
+static func migrate(data: Dictionary) -> Dictionary:
+	if data.is_empty():
+		return data
+	var version: int = int(data.get("version", 1))
+	if version < 1:
+		data["version"] = 1
+	return data
 
 
 static func build_profile_from_slot(data: Dictionary) -> PlayerProfile:
-	var profile_data: Variant = data.get("player_profile", {})
+	var migrated := migrate(data)
+	var profile_data: Variant = migrated.get("player_profile", {})
 	if typeof(profile_data) != TYPE_DICTIONARY:
 		return PlayerProfile.create_default()
 	return _profile_from_dict(profile_data)
@@ -135,20 +146,24 @@ static func _default_global_meta() -> Dictionary:
 static func _profile_to_dict(profile: PlayerProfile) -> Dictionary:
 	return {
 		"display_name": profile.display_name,
+		"player_name": profile.player_name,
 		"cultivation_level": profile.cultivation_level,
 		"qi_capacity": profile.qi_capacity,
 		"current_qi": profile.current_qi,
 		"karma": profile.karma,
+		"escort_disciple_affection": profile.escort_disciple_affection,
 	}
 
 
 static func _profile_from_dict(data: Dictionary) -> PlayerProfile:
 	var profile := PlayerProfile.new()
 	profile.display_name = str(data.get("display_name", "Disciple"))
+	profile.player_name = str(data.get("player_name", ""))
 	profile.cultivation_level = int(data.get("cultivation_level", 1))
 	profile.qi_capacity = int(data.get("qi_capacity", 100))
 	profile.current_qi = int(data.get("current_qi", profile.qi_capacity))
 	profile.karma = int(data.get("karma", 0))
+	profile.escort_disciple_affection = int(data.get("escort_disciple_affection", 0))
 	return profile
 
 

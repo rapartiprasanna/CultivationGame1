@@ -26,6 +26,9 @@ signal default_mode_changed(mode: CombatEnums.DefaultMode)
 
 var _action_buttons: Dictionary = {}
 var _planning_enabled: bool = true
+var _input_blocked: bool = false
+var _lock_in_allowed: bool = true
+var _lock_in_hint: String = ""
 
 
 func _ready() -> void:
@@ -124,13 +127,29 @@ func set_targeting_hint(hint: String) -> void:
 	detail_label.text = hint
 
 
+func set_input_blocked(blocked: bool) -> void:
+	_input_blocked = blocked
+	_apply_planning_enabled()
+
+
+func set_lock_in_gate(allowed: bool, hint: String = "") -> void:
+	_lock_in_allowed = allowed
+	_lock_in_hint = hint
+	_apply_planning_enabled()
+	if not allowed and not hint.is_empty():
+		detail_label.text = hint
+
+
 func _apply_planning_enabled() -> void:
+	var enabled: bool = _planning_enabled and not _input_blocked
 	for button in _action_buttons.values():
-		(button as Button).disabled = not _planning_enabled
-	undo_button.disabled = not _planning_enabled
-	clear_button.disabled = not _planning_enabled
-	lock_in_button.disabled = not _planning_enabled
-	mode_option.disabled = not _planning_enabled
+		(button as Button).disabled = not enabled
+	undo_button.disabled = not enabled
+	clear_button.disabled = not enabled
+	lock_in_button.disabled = not enabled or not _lock_in_allowed
+	mode_option.disabled = not enabled
+	retreat_button.disabled = _input_blocked
+
 
 
 func _on_action_pressed(action_id: String) -> void:

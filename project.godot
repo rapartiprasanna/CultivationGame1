@@ -19,6 +19,15 @@ run/main_scene="res://scenes/main_menu/main_menu.tscn"
 
 GameStateManager="*res://core/game_state_manager.gd"
 
+[display]
+
+window/size/viewport_width=1280
+window/size/viewport_height=720
+window/size/window_width_override=1280
+window/size/window_height_override=720
+window/stretch/mode="canvas_items"
+window/stretch/aspect="expand"
+
 [physics]
 
 3d/physics_engine="Jolt Physics"

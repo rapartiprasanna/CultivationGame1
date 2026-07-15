@@ -5,11 +5,16 @@ signal phase_changed(new_phase: CombatEnums.CombatPhase)
 signal queue_updated(combatant_id: String)
 signal combat_log_message(message: String)
 signal combat_finished(player_won: bool)
+signal planning_started(turn_number: int)
+signal resolution_finished(turn_number: int)
+signal combatant_defeated(combatant_id: String)
+signal player_action_queued(action_id: String)
 
 const DEFAULT_GRID_SIZE := Vector2i(8, 8)
 
 var grid_size: Vector2i = DEFAULT_GRID_SIZE
 var phase: CombatEnums.CombatPhase = CombatEnums.CombatPhase.PLANNING
+var turn_number: int = 1
 var turn_duration_seconds: float = TurnPacingCalculator.DEMO_TURN_DURATION_SECONDS
 
 var combatants: Array[CombatantState] = []
@@ -17,6 +22,10 @@ var player_combatant_id: String = ""
 var timeline: CombatTimeline = CombatTimeline.new()
 var action_catalog: Dictionary = {}
 var resolution_engine: CombatResolutionEngine = CombatResolutionEngine.new()
+
+## When true, resolution completed but win/loss / next planning is deferred for interludes.
+var _awaiting_resolution_continue: bool = false
+var _alive_snapshot: Dictionary = {}
 
 
 func _ready() -> void:
@@ -29,9 +38,13 @@ func setup_demo_encounter(player: CombatantState, enemies: Array[CombatantState]
 	player_combatant_id = player.combatant_id
 	combatants.append(player)
 	combatants.append_array(enemies)
+	turn_number = 1
+	_awaiting_resolution_continue = false
+	_snapshot_alive()
 	_reset_all_turn_state()
 	_set_phase(CombatEnums.CombatPhase.PLANNING)
 	combat_log_message.emit("Planning phase started.")
+	planning_started.emit(turn_number)
 
 
 func get_player() -> CombatantState:
@@ -106,6 +119,7 @@ func queue_action_for_player(queued_action: QueuedCombatAction) -> bool:
 	player.queued_actions.append(queued_action)
 	player.allocated_points += cost
 	queue_updated.emit(player.combatant_id)
+	player_action_queued.emit(queued_action.action.id)
 	combat_log_message.emit("Queued %s (%d points)." % [queued_action.action.display_name, cost])
 	return true
 
@@ -142,13 +156,32 @@ func set_player_default_mode(default_mode: CombatEnums.DefaultMode) -> void:
 func lock_in_turn() -> void:
 	if phase != CombatEnums.CombatPhase.PLANNING:
 		return
+	if _awaiting_resolution_continue:
+		return
 
 	_generate_npc_queues()
 	_apply_default_leftover_fill()
 	_set_phase(CombatEnums.CombatPhase.RESOLVING)
 	_build_global_timeline()
 	resolution_engine.resolve(combatants, timeline, grid_size, action_catalog)
+	_emit_defeated_combatants()
+	_awaiting_resolution_continue = true
+	resolution_finished.emit(turn_number)
+
+
+## Called by the arena / interlude controller after AFTER_RESOLVE (and similar) interludes.
+func continue_after_resolution() -> void:
+	if not _awaiting_resolution_continue:
+		return
+	_awaiting_resolution_continue = false
 	_finalize_turn()
+
+
+## Force a completed outcome (e.g. escort intervention). Skips further planning.
+func force_combat_finished(player_won: bool) -> void:
+	_awaiting_resolution_continue = false
+	_set_phase(CombatEnums.CombatPhase.COMPLETE)
+	combat_finished.emit(player_won)
 
 
 func _on_resolution_log(message: String) -> void:
@@ -381,9 +414,26 @@ func _finalize_turn() -> void:
 		combat_log_message.emit("Defeat.")
 		return
 
+	turn_number += 1
+	_snapshot_alive()
 	_reset_all_turn_state()
 	_set_phase(CombatEnums.CombatPhase.PLANNING)
 	combat_log_message.emit("Planning phase started.")
+	planning_started.emit(turn_number)
+
+
+func _snapshot_alive() -> void:
+	_alive_snapshot.clear()
+	for combatant in combatants:
+		_alive_snapshot[combatant.combatant_id] = combatant.is_alive()
+
+
+func _emit_defeated_combatants() -> void:
+	for combatant in combatants:
+		var was_alive: bool = bool(_alive_snapshot.get(combatant.combatant_id, true))
+		if was_alive and not combatant.is_alive():
+			combatant_defeated.emit(combatant.combatant_id)
+	_snapshot_alive()
 
 
 func _player_won() -> bool:

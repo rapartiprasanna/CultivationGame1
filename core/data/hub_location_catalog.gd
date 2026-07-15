@@ -4,7 +4,7 @@ extends RefCounted
 
 static func get_demo_locations() -> Array[HubLocationData]:
 	## Anchors tuned to landmarks in assets/art/hub/sect_mountain.png
-	return [
+	var locations: Array[HubLocationData] = [
 		_create(
 			"training_grounds",
 			"Training Grounds",
@@ -35,7 +35,8 @@ static func get_demo_locations() -> Array[HubLocationData]:
 			"Two watchers guard the trail. Expect a harder skirmish.",
 			Vector2(0.84, 0.40),
 			GameEnums.HubContentType.COMBAT,
-			"mountain_gate_1v2"
+			"mountain_gate_1v2",
+			"trained_morning_drills"
 		),
 		_create(
 			"market_path",
@@ -46,6 +47,9 @@ static func get_demo_locations() -> Array[HubLocationData]:
 			"market_visit"
 		),
 	]
+	for location in locations:
+		location.refresh_unlock_from_flags()
+	return locations
 
 
 static func _create(
@@ -54,7 +58,8 @@ static func _create(
 	description: String,
 	anchor_position: Vector2,
 	content_type: GameEnums.HubContentType,
-	trigger_id: String
+	trigger_id: String,
+	required_unlock_flag: String = ""
 ) -> HubLocationData:
 	var location := HubLocationData.new()
 	location.id = location_id
@@ -63,5 +68,6 @@ static func _create(
 	location.anchor_position = anchor_position
 	location.content_type = content_type
 	location.narrative_trigger_id = trigger_id
-	location.is_unlocked = true
+	location.required_unlock_flag = required_unlock_flag
+	location.is_unlocked = required_unlock_flag.is_empty()
 	return location

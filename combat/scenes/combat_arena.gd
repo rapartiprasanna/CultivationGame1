@@ -7,6 +7,8 @@ enum TargetingMode {
 	BEAM,
 }
 
+const DIALOGUE_OVERLAY_SCENE: PackedScene = preload("res://combat/ui/combat_dialogue_overlay.tscn")
+
 @onready var turn_manager: CombatTurnManager = $TurnManager
 @onready var grid_view: CombatGridView = %CombatGridView
 @onready var sidebar: CombatPlanningSidebar = %CombatPlanningSidebar
@@ -18,29 +20,56 @@ var _has_returned: bool = false
 var _targeting_mode: TargetingMode = TargetingMode.NONE
 var _selected_action: CombatAction = null
 var _last_log_count: int = 0
+var _interlude_controller: CombatInterludeController
+var _dialogue_overlay: CombatDialogueOverlay
+var _encounter_id: String = ""
 
 
 func _ready() -> void:
 	_setup_encounter()
+	_setup_interludes()
 	_connect_signals()
 	_setup_palette()
-	encounter_label.text = "Encounter: %s" % GameStateManager.active_encounter_id
+	encounter_label.text = "Encounter: %s" % _encounter_id
 	status_label.text = "Plan your turn, then Lock In."
 	_refresh_all_views()
+	_interlude_controller.begin_combat_start()
 
 
 func _setup_encounter() -> void:
-	var encounter_id := GameStateManager.active_encounter_id
-	if encounter_id.is_empty():
-		encounter_id = "mountain_gate_1v1"
-	var player := EncounterCatalog.build_player()
-	var enemies := EncounterCatalog.build_enemies(encounter_id)
+	_encounter_id = GameStateManager.active_encounter_id
+	if _encounter_id.is_empty():
+		_encounter_id = "mountain_gate_1v1"
+	var player := EncounterCatalog.build_player_from_profile(GameStateManager.get_player_profile())
+	var enemies := EncounterCatalog.build_enemies(_encounter_id)
 	turn_manager.setup_demo_encounter(player, enemies)
 
 
+func _setup_interludes() -> void:
+	_dialogue_overlay = DIALOGUE_OVERLAY_SCENE.instantiate() as CombatDialogueOverlay
+	add_child(_dialogue_overlay)
+	_interlude_controller = CombatInterludeController.new()
+	add_child(_interlude_controller)
+	_interlude_controller.setup(turn_manager, _dialogue_overlay, _encounter_id)
+	_interlude_controller.input_blocked_changed.connect(_on_interlude_input_blocked)
+	_interlude_controller.gating_changed.connect(_on_interlude_gating_changed)
+	_interlude_controller.combat_end_interlude_finished.connect(_on_combat_end_interlude_finished)
+
+
 func _setup_palette() -> void:
+	_rebuild_palette_from_gating()
+
+
+func _rebuild_palette_from_gating() -> void:
+	var base_ids: Array[String] = EncounterCatalog.get_player_action_ids(_encounter_id)
+	var allowed: PackedStringArray = PackedStringArray()
+	if _interlude_controller != null and _interlude_controller.is_gating_active():
+		allowed = _interlude_controller.get_allowed_palette_action_ids()
+
 	var actions: Array[CombatAction] = []
-	for action_id in turn_manager.get_starter_action_ids():
+	for action_id in base_ids:
+		if not allowed.is_empty() and not allowed.has(action_id):
+			continue
 		var action := turn_manager.get_action(action_id)
 		if action != null:
 			actions.append(action)
@@ -66,8 +95,30 @@ func _connect_signals() -> void:
 func _refresh_all_views() -> void:
 	sidebar.set_phase(turn_manager.phase)
 	sidebar.refresh_from_player(turn_manager.get_player(), _selected_action)
+	_apply_gating_to_sidebar()
 	grid_view.refresh_units(turn_manager.combatants)
 	_refresh_targeting_highlights()
+
+
+func _apply_gating_to_sidebar() -> void:
+	if _interlude_controller == null:
+		sidebar.set_lock_in_gate(true, "")
+		return
+	var allowed: bool = _interlude_controller.can_lock_in(turn_manager.get_player())
+	sidebar.set_lock_in_gate(allowed, _interlude_controller.get_lock_in_hint())
+	sidebar.set_input_blocked(_interlude_controller.is_input_blocked())
+
+
+func _on_interlude_input_blocked(blocked: bool) -> void:
+	sidebar.set_input_blocked(blocked)
+	if blocked:
+		_clear_targeting()
+	_refresh_all_views()
+
+
+func _on_interlude_gating_changed() -> void:
+	_rebuild_palette_from_gating()
+	_refresh_all_views()
 
 
 func _on_queue_updated(_combatant_id: String) -> void:
@@ -93,11 +144,19 @@ func _on_combat_log_message(message: String) -> void:
 
 func _on_combat_finished(player_won: bool) -> void:
 	status_label.text = "Combat finished — %s." % ("Victory" if player_won else "Defeat")
+	if _interlude_controller != null and _interlude_controller.try_handle_combat_end(player_won):
+		return
+	_return_with_receipt(player_won)
+
+
+func _on_combat_end_interlude_finished(player_won: bool) -> void:
 	_return_with_receipt(player_won)
 
 
 func _on_action_button_pressed(action_id: String) -> void:
 	if turn_manager.phase != CombatEnums.CombatPhase.PLANNING:
+		return
+	if _interlude_controller != null and _interlude_controller.is_input_blocked():
 		return
 
 	var action := turn_manager.get_action(action_id)
@@ -155,6 +214,8 @@ func _clear_targeting() -> void:
 
 func _on_tile_clicked(tile: Vector2i) -> void:
 	if turn_manager.phase != CombatEnums.CombatPhase.PLANNING:
+		return
+	if _interlude_controller != null and _interlude_controller.is_input_blocked():
 		return
 	if _targeting_mode == TargetingMode.NONE or _selected_action == null:
 		return
@@ -273,18 +334,27 @@ func _refresh_targeting_highlights() -> void:
 
 
 func _on_undo_pressed() -> void:
+	if _interlude_controller != null and _interlude_controller.is_input_blocked():
+		return
 	turn_manager.undo_last_player_action()
 	_clear_targeting()
 	_refresh_all_views()
 
 
 func _on_clear_pressed() -> void:
+	if _interlude_controller != null and _interlude_controller.is_input_blocked():
+		return
 	turn_manager.clear_player_queue()
 	_clear_targeting()
 	_refresh_all_views()
 
 
 func _on_lock_in_pressed() -> void:
+	if _interlude_controller != null and _interlude_controller.is_input_blocked():
+		return
+	if _interlude_controller != null and not _interlude_controller.can_lock_in(turn_manager.get_player()):
+		status_label.text = _interlude_controller.get_lock_in_hint()
+		return
 	_clear_targeting()
 	status_label.text = "Resolving turn…"
 	turn_manager.lock_in_turn()
@@ -296,6 +366,8 @@ func _on_default_mode_changed(mode: CombatEnums.DefaultMode) -> void:
 
 
 func _on_retreat_pressed() -> void:
+	if _interlude_controller != null and _interlude_controller.is_input_blocked():
+		return
 	_return_with_receipt(false)
 
 
@@ -310,7 +382,7 @@ func _return_with_receipt(player_won: bool) -> void:
 	var karma_reward: int = 5 if player_won else 0
 
 	var receipt: CombatReceipt = CombatReceipt.create(
-		GameStateManager.active_encounter_id,
+		_encounter_id if not _encounter_id.is_empty() else GameStateManager.active_encounter_id,
 		player_won,
 		hp_remaining,
 		hp_max,

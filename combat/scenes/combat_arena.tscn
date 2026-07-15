@@ -49,6 +49,7 @@ theme_override_constants/separation = 16
 [node name="LeftColumn" type="VBoxContainer" parent="CanvasLayer/HUD/MainMargin/MainHBox" unique_id=219537583]
 layout_mode = 2
 size_flags_horizontal = 3
+size_flags_vertical = 3
 theme_override_constants/separation = 10
 
 [node name="HeaderRow" type="HBoxContainer" parent="CanvasLayer/HUD/MainMargin/MainHBox/LeftColumn" unique_id=329336842]
@@ -83,8 +84,10 @@ layout_mode = 2
 script = ExtResource("3_grid_view")
 
 [node name="LogPanel" type="PanelContainer" parent="CanvasLayer/HUD/MainMargin/MainHBox/LeftColumn" unique_id=1767771289]
-custom_minimum_size = Vector2(0, 140)
+custom_minimum_size = Vector2(0, 96)
 layout_mode = 2
+size_flags_vertical = 3
+size_flags_stretch_ratio = 0.35
 
 [node name="LogMargin" type="MarginContainer" parent="CanvasLayer/HUD/MainMargin/MainHBox/LeftColumn/LogPanel" unique_id=681570056]
 layout_mode = 2
@@ -107,8 +110,9 @@ size_flags_vertical = 3
 
 [node name="CombatPlanningSidebar" type="PanelContainer" parent="CanvasLayer/HUD/MainMargin/MainHBox" unique_id=42388027]
 unique_name_in_owner = true
-custom_minimum_size = Vector2(320, 0)
+custom_minimum_size = Vector2(300, 0)
 layout_mode = 2
+size_flags_vertical = 3
 script = ExtResource("4_sidebar")
 
 [node name="SidebarMargin" type="MarginContainer" parent="CanvasLayer/HUD/MainMargin/MainHBox/CombatPlanningSidebar" unique_id=1539076285]
@@ -122,76 +126,85 @@ theme_override_constants/margin_bottom = 12
 layout_mode = 2
 theme_override_constants/separation = 8
 
-[node name="PhaseLabel" type="Label" parent="CanvasLayer/HUD/MainMargin/MainHBox/CombatPlanningSidebar/SidebarMargin/SidebarVBox" unique_id=1001180702]
+[node name="SidebarScroll" type="ScrollContainer" parent="CanvasLayer/HUD/MainMargin/MainHBox/CombatPlanningSidebar/SidebarMargin/SidebarVBox" unique_id=900100001]
+layout_mode = 2
+size_flags_vertical = 3
+horizontal_scroll_mode = 0
+
+[node name="ScrollContent" type="VBoxContainer" parent="CanvasLayer/HUD/MainMargin/MainHBox/CombatPlanningSidebar/SidebarMargin/SidebarVBox/SidebarScroll" unique_id=900100002]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_constants/separation = 8
+
+[node name="PhaseLabel" type="Label" parent="CanvasLayer/HUD/MainMargin/MainHBox/CombatPlanningSidebar/SidebarMargin/SidebarVBox/SidebarScroll/ScrollContent" unique_id=1001180702]
 unique_name_in_owner = true
 layout_mode = 2
 theme_override_font_sizes/font_size = 18
 text = "Phase: Planning"
 
-[node name="HpLabel" type="Label" parent="CanvasLayer/HUD/MainMargin/MainHBox/CombatPlanningSidebar/SidebarMargin/SidebarVBox" unique_id=112753226]
+[node name="HpLabel" type="Label" parent="CanvasLayer/HUD/MainMargin/MainHBox/CombatPlanningSidebar/SidebarMargin/SidebarVBox/SidebarScroll/ScrollContent" unique_id=112753226]
 unique_name_in_owner = true
 layout_mode = 2
 text = "HP: —"
 
-[node name="PointsLabel" type="Label" parent="CanvasLayer/HUD/MainMargin/MainHBox/CombatPlanningSidebar/SidebarMargin/SidebarVBox" unique_id=1799474560]
+[node name="PointsLabel" type="Label" parent="CanvasLayer/HUD/MainMargin/MainHBox/CombatPlanningSidebar/SidebarMargin/SidebarVBox/SidebarScroll/ScrollContent" unique_id=1799474560]
 unique_name_in_owner = true
 layout_mode = 2
 text = "Points: —"
 
-[node name="FloatingLabel" type="Label" parent="CanvasLayer/HUD/MainMargin/MainHBox/CombatPlanningSidebar/SidebarMargin/SidebarVBox" unique_id=783823025]
+[node name="FloatingLabel" type="Label" parent="CanvasLayer/HUD/MainMargin/MainHBox/CombatPlanningSidebar/SidebarMargin/SidebarVBox/SidebarScroll/ScrollContent" unique_id=783823025]
 unique_name_in_owner = true
 layout_mode = 2
 text = "Floating: —"
 
-[node name="ModeRow" type="HBoxContainer" parent="CanvasLayer/HUD/MainMargin/MainHBox/CombatPlanningSidebar/SidebarMargin/SidebarVBox" unique_id=2078895003]
+[node name="ModeRow" type="HBoxContainer" parent="CanvasLayer/HUD/MainMargin/MainHBox/CombatPlanningSidebar/SidebarMargin/SidebarVBox/SidebarScroll/ScrollContent" unique_id=2078895003]
 layout_mode = 2
 
-[node name="ModeCaption" type="Label" parent="CanvasLayer/HUD/MainMargin/MainHBox/CombatPlanningSidebar/SidebarMargin/SidebarVBox/ModeRow" unique_id=1724848419]
+[node name="ModeCaption" type="Label" parent="CanvasLayer/HUD/MainMargin/MainHBox/CombatPlanningSidebar/SidebarMargin/SidebarVBox/SidebarScroll/ScrollContent/ModeRow" unique_id=1724848419]
 layout_mode = 2
 size_flags_horizontal = 3
 text = "Default mode"
 
-[node name="ModeOption" type="OptionButton" parent="CanvasLayer/HUD/MainMargin/MainHBox/CombatPlanningSidebar/SidebarMargin/SidebarVBox/ModeRow" unique_id=1294713086]
+[node name="ModeOption" type="OptionButton" parent="CanvasLayer/HUD/MainMargin/MainHBox/CombatPlanningSidebar/SidebarMargin/SidebarVBox/SidebarScroll/ScrollContent/ModeRow" unique_id=1294713086]
 unique_name_in_owner = true
 custom_minimum_size = Vector2(140, 0)
 layout_mode = 2
 
-[node name="SkillsHeader" type="Label" parent="CanvasLayer/HUD/MainMargin/MainHBox/CombatPlanningSidebar/SidebarMargin/SidebarVBox" unique_id=1230939977]
+[node name="SkillsHeader" type="Label" parent="CanvasLayer/HUD/MainMargin/MainHBox/CombatPlanningSidebar/SidebarMargin/SidebarVBox/SidebarScroll/ScrollContent" unique_id=1230939977]
 layout_mode = 2
 text = "Skills"
 
-[node name="PaletteBox" type="VBoxContainer" parent="CanvasLayer/HUD/MainMargin/MainHBox/CombatPlanningSidebar/SidebarMargin/SidebarVBox" unique_id=1032214591]
+[node name="PaletteBox" type="VBoxContainer" parent="CanvasLayer/HUD/MainMargin/MainHBox/CombatPlanningSidebar/SidebarMargin/SidebarVBox/SidebarScroll/ScrollContent" unique_id=1032214591]
 unique_name_in_owner = true
 layout_mode = 2
 theme_override_constants/separation = 4
 
-[node name="DetailLabel" type="Label" parent="CanvasLayer/HUD/MainMargin/MainHBox/CombatPlanningSidebar/SidebarMargin/SidebarVBox" unique_id=2097329844]
+[node name="DetailLabel" type="Label" parent="CanvasLayer/HUD/MainMargin/MainHBox/CombatPlanningSidebar/SidebarMargin/SidebarVBox/SidebarScroll/ScrollContent" unique_id=2097329844]
 unique_name_in_owner = true
 layout_mode = 2
 text = "Select a skill."
 autowrap_mode = 3
 
-[node name="QueueHeader" type="Label" parent="CanvasLayer/HUD/MainMargin/MainHBox/CombatPlanningSidebar/SidebarMargin/SidebarVBox" unique_id=1942519971]
+[node name="QueueHeader" type="Label" parent="CanvasLayer/HUD/MainMargin/MainHBox/CombatPlanningSidebar/SidebarMargin/SidebarVBox/SidebarScroll/ScrollContent" unique_id=1942519971]
 layout_mode = 2
 text = "Action Queue"
 
-[node name="QueueList" type="ItemList" parent="CanvasLayer/HUD/MainMargin/MainHBox/CombatPlanningSidebar/SidebarMargin/SidebarVBox" unique_id=2040190994]
+[node name="QueueList" type="ItemList" parent="CanvasLayer/HUD/MainMargin/MainHBox/CombatPlanningSidebar/SidebarMargin/SidebarVBox/SidebarScroll/ScrollContent" unique_id=2040190994]
 unique_name_in_owner = true
-custom_minimum_size = Vector2(0, 120)
+custom_minimum_size = Vector2(0, 72)
 layout_mode = 2
-size_flags_vertical = 3
 
-[node name="QueueButtons" type="HBoxContainer" parent="CanvasLayer/HUD/MainMargin/MainHBox/CombatPlanningSidebar/SidebarMargin/SidebarVBox" unique_id=1467924736]
+[node name="QueueButtons" type="HBoxContainer" parent="CanvasLayer/HUD/MainMargin/MainHBox/CombatPlanningSidebar/SidebarMargin/SidebarVBox/SidebarScroll/ScrollContent" unique_id=1467924736]
 layout_mode = 2
 theme_override_constants/separation = 8
 
-[node name="UndoButton" type="Button" parent="CanvasLayer/HUD/MainMargin/MainHBox/CombatPlanningSidebar/SidebarMargin/SidebarVBox/QueueButtons" unique_id=1353846026]
+[node name="UndoButton" type="Button" parent="CanvasLayer/HUD/MainMargin/MainHBox/CombatPlanningSidebar/SidebarMargin/SidebarVBox/SidebarScroll/ScrollContent/QueueButtons" unique_id=1353846026]
 unique_name_in_owner = true
 layout_mode = 2
 size_flags_horizontal = 3
 text = "Undo"
 
-[node name="ClearButton" type="Button" parent="CanvasLayer/HUD/MainMargin/MainHBox/CombatPlanningSidebar/SidebarMargin/SidebarVBox/QueueButtons" unique_id=1168266454]
+[node name="ClearButton" type="Button" parent="CanvasLayer/HUD/MainMargin/MainHBox/CombatPlanningSidebar/SidebarMargin/SidebarVBox/SidebarScroll/ScrollContent/QueueButtons" unique_id=1168266454]
 unique_name_in_owner = true
 layout_mode = 2
 size_flags_horizontal = 3

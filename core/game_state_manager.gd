@@ -12,6 +12,9 @@ const SCENE_PATHS: Dictionary = {
 	GameEnums.GameScene.COMBAT: "res://combat/scenes/combat_arena.tscn",
 }
 
+const INTRO_SCRIPT_ID := "intro_departure"
+const ARRIVED_AT_SECT_FLAG := "arrived_at_sect"
+
 var current_scene: GameEnums.GameScene = GameEnums.GameScene.MAIN_MENU
 var player_profile: PlayerProfile
 var player_chronicle: PlayerChronicle = PlayerChronicle.new()
@@ -22,12 +25,18 @@ var active_dialogue_trigger_id: String = ""
 var active_encounter_id: String = ""
 ## If set during dialogue, combat launches when dialogue finishes.
 var pending_combat_encounter_id: String = ""
+## Dialogue to start after current dialogue (and after combat if combat is pending).
+var pending_dialogue_script_id: String = ""
+var pending_return_to_main_menu: bool = false
 
 var last_combat_receipt: CombatReceipt
 ## String flag name -> bool. Used by narrative branching and future calendar unlocks.
 var progression_flags: Dictionary = {}
 
 var _session_started: bool = false
+## Coalesced deferred scene swap — avoids tearing down mid-signal (blank game window).
+var _scene_change_queued: bool = false
+var _queued_scene_path: String = ""
 
 
 func _ready() -> void:
@@ -62,7 +71,7 @@ func select_file(slot_index: int) -> void:
 		_begin_new_run(slot_index)
 
 	_session_started = true
-	navigate_to(GameEnums.GameScene.HOME_HUB)
+	_route_after_file_select()
 
 
 func start_new_game(slot_index: int = 0) -> void:
@@ -85,6 +94,8 @@ func load_game(slot_index: int) -> bool:
 	active_dialogue_trigger_id = ""
 	active_encounter_id = ""
 	pending_combat_encounter_id = ""
+	pending_dialogue_script_id = ""
+	pending_return_to_main_menu = false
 	last_combat_receipt = null
 	player_profile_changed.emit(player_profile)
 	progression_flags_changed.emit()
@@ -123,6 +134,8 @@ func return_to_main_menu() -> void:
 	active_dialogue_trigger_id = ""
 	active_encounter_id = ""
 	pending_combat_encounter_id = ""
+	pending_dialogue_script_id = ""
+	pending_return_to_main_menu = false
 	navigate_to(GameEnums.GameScene.MAIN_MENU)
 
 
@@ -143,6 +156,8 @@ func start_dialogue(trigger_id: String) -> void:
 
 	active_dialogue_trigger_id = trigger_id
 	pending_combat_encounter_id = ""
+	pending_return_to_main_menu = false
+	autosave()
 	navigate_to(GameEnums.GameScene.DIALOGUE)
 
 
@@ -154,14 +169,44 @@ func finish_dialogue() -> void:
 	active_dialogue_trigger_id = ""
 	var queued_encounter: String = pending_combat_encounter_id
 	pending_combat_encounter_id = ""
+	var queued_dialogue: String = pending_dialogue_script_id
+	var go_main_menu: bool = pending_return_to_main_menu
+	pending_return_to_main_menu = false
+
 	if not queued_encounter.is_empty():
+		## Post-combat dialogue stays queued via pending_dialogue_script_id.
+		pending_dialogue_script_id = queued_dialogue
 		start_combat(queued_encounter)
 		return
-	return_to_hub()
+
+	pending_dialogue_script_id = ""
+	if go_main_menu:
+		_reset_slot_for_intro_retry()
+		_session_started = false
+		navigate_to(GameEnums.GameScene.MAIN_MENU)
+		return
+
+	if not queued_dialogue.is_empty():
+		start_dialogue(queued_dialogue)
+		return
+
+	if has_progression_flag(ARRIVED_AT_SECT_FLAG):
+		return_to_hub()
+	else:
+		## Mid-intro without a next script — keep player in the intro spine.
+		start_dialogue(INTRO_SCRIPT_ID)
 
 
 func queue_combat_after_dialogue(encounter_id: String) -> void:
 	pending_combat_encounter_id = encounter_id
+
+
+func queue_dialogue(script_id: String) -> void:
+	pending_dialogue_script_id = script_id
+
+
+func queue_return_to_main_menu() -> void:
+	pending_return_to_main_menu = true
 
 
 func start_combat(encounter_id: String) -> void:
@@ -187,7 +232,26 @@ func finish_combat(receipt: CombatReceipt) -> void:
 	elif receipt != null:
 		notify_player_profile_changed()
 
-	return_to_hub()
+	var queued_dialogue: String = pending_dialogue_script_id
+	pending_dialogue_script_id = ""
+
+	## Retreat / unexpected loss from the intro fight should not play the victory scene.
+	if (
+		receipt != null
+		and not receipt.player_won
+		and receipt.encounter_id == "intro_bandit_tutorial"
+	):
+		start_dialogue("intro_bandit_ambush")
+		return
+
+	if not queued_dialogue.is_empty() and (receipt == null or receipt.player_won):
+		start_dialogue(queued_dialogue)
+		return
+
+	if has_progression_flag(ARRIVED_AT_SECT_FLAG):
+		return_to_hub()
+	else:
+		start_dialogue(INTRO_SCRIPT_ID)
 
 
 func navigate_to(scene: GameEnums.GameScene) -> void:
@@ -198,6 +262,21 @@ func navigate_to(scene: GameEnums.GameScene) -> void:
 
 	current_scene = scene
 	scene_changed.emit(scene)
+	## Never change_scene synchronously from dialogue/combat finish signals — that blanks
+	## the embedded game window and can trip the debugger so only Pause restores it.
+	_queued_scene_path = scene_path
+	if _scene_change_queued:
+		return
+	_scene_change_queued = true
+	call_deferred("_apply_queued_scene_change")
+
+
+func _apply_queued_scene_change() -> void:
+	_scene_change_queued = false
+	var scene_path := _queued_scene_path
+	_queued_scene_path = ""
+	if scene_path.is_empty() or not is_inside_tree():
+		return
 	get_tree().change_scene_to_file(scene_path)
 
 
@@ -207,6 +286,19 @@ func get_player_profile() -> PlayerProfile:
 
 func notify_player_profile_changed() -> void:
 	player_profile_changed.emit(player_profile)
+
+
+func set_player_name(new_name: String) -> void:
+	if player_profile == null:
+		return
+	var cleaned := new_name.strip_edges()
+	if cleaned.is_empty():
+		return
+	if cleaned.length() > 24:
+		cleaned = cleaned.substr(0, 24)
+	player_profile.player_name = cleaned
+	player_profile.display_name = cleaned
+	notify_player_profile_changed()
 
 
 func set_progression_flag(flag_name: String, value: bool = true) -> void:
@@ -226,18 +318,41 @@ func get_active_dialogue_script() -> DialogueScript:
 	return DialogueCatalog.get_script_by_trigger(active_dialogue_trigger_id)
 
 
+func _route_after_file_select() -> void:
+	if has_progression_flag(ARRIVED_AT_SECT_FLAG):
+		navigate_to(GameEnums.GameScene.HOME_HUB)
+	else:
+		start_dialogue(INTRO_SCRIPT_ID)
+
+
 func _begin_new_run(slot_index: int) -> void:
 	player_profile = PlayerProfile.create_default()
 	progression_flags.clear()
 	active_dialogue_trigger_id = ""
 	active_encounter_id = ""
 	pending_combat_encounter_id = ""
+	pending_dialogue_script_id = ""
+	pending_return_to_main_menu = false
 	last_combat_receipt = null
 	active_save_slot = slot_index
 	player_profile_changed.emit(player_profile)
 	progression_flags_changed.emit()
 	## Persist immediately so the file exists if the player quits early.
 	SaveService.write_slot(slot_index, player_profile, progression_flags)
+	_persist_global_meta()
+
+
+func _reset_slot_for_intro_retry() -> void:
+	## Hide ending: keep the file retryable at intro start without a dead-end.
+	player_profile = PlayerProfile.create_default()
+	progression_flags.clear()
+	pending_combat_encounter_id = ""
+	pending_dialogue_script_id = ""
+	pending_return_to_main_menu = false
+	last_combat_receipt = null
+	player_profile_changed.emit(player_profile)
+	progression_flags_changed.emit()
+	SaveService.write_slot(active_save_slot, player_profile, progression_flags)
 	_persist_global_meta()
 
 
