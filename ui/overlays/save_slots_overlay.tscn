@@ -1,0 +1,26 @@
+[gd_scene format=3 uid="uid://saveslotsoverlay1"]
+
+[ext_resource type="Script" path="res://ui/overlays/save_slots_overlay.gd" id="1_save"]
+
+[node name="FileSelectPanel" type="VBoxContainer"]
+layout_mode = 2
+theme_override_constants/separation = 10
+script = ExtResource("1_save")
+
+[node name="FileSelectTitle" type="Label" parent="."]
+layout_mode = 2
+theme_override_font_sizes/font_size = 20
+text = "Select File"
+horizontal_alignment = 1
+
+[node name="StatusLabel" type="Label" parent="."]
+unique_name_in_owner = true
+layout_mode = 2
+text = "Choose a file. Empty starts a new run."
+horizontal_alignment = 1
+autowrap_mode = 2
+
+[node name="SlotList" type="VBoxContainer" parent="."]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_constants/separation = 8

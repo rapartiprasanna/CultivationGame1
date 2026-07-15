@@ -3,6 +3,7 @@
 [ext_resource type="Script" path="res://scenes/main_menu/main_menu.gd" id="1_main_menu"]
 [ext_resource type="PackedScene" uid="uid://settingsoverlay01" path="res://ui/overlays/settings_overlay.tscn" id="2_settings"]
 [ext_resource type="PackedScene" uid="uid://shopoverlay001" path="res://ui/overlays/shop_overlay.tscn" id="3_shop"]
+[ext_resource type="PackedScene" uid="uid://saveslotsoverlay1" path="res://ui/overlays/save_slots_overlay.tscn" id="4_file_select"]
 
 [node name="MainMenu" type="Control"]
 layout_mode = 3
@@ -39,7 +40,7 @@ grow_horizontal = 2
 grow_vertical = 2
 
 [node name="MenuPanel" type="PanelContainer" parent="CenterContainer"]
-custom_minimum_size = Vector2(420, 420)
+custom_minimum_size = Vector2(440, 520)
 layout_mode = 2
 
 [node name="MarginContainer" type="MarginContainer" parent="CenterContainer/MenuPanel"]
@@ -66,18 +67,16 @@ horizontal_alignment = 1
 autowrap_mode = 2
 
 [node name="Spacer" type="Control" parent="CenterContainer/MenuPanel/MarginContainer/VBoxContainer"]
-custom_minimum_size = Vector2(0, 12)
+custom_minimum_size = Vector2(0, 8)
 layout_mode = 2
 
-[node name="NewGameButton" type="Button" parent="CenterContainer/MenuPanel/MarginContainer/VBoxContainer"]
+[node name="FileSelectPanel" parent="CenterContainer/MenuPanel/MarginContainer/VBoxContainer" instance=ExtResource("4_file_select")]
 unique_name_in_owner = true
 layout_mode = 2
-text = "New Game"
 
-[node name="ContinueButton" type="Button" parent="CenterContainer/MenuPanel/MarginContainer/VBoxContainer"]
-unique_name_in_owner = true
+[node name="Spacer2" type="Control" parent="CenterContainer/MenuPanel/MarginContainer/VBoxContainer"]
+custom_minimum_size = Vector2(0, 4)
 layout_mode = 2
-text = "Continue"
 
 [node name="SettingsButton" type="Button" parent="CenterContainer/MenuPanel/MarginContainer/VBoxContainer"]
 unique_name_in_owner = true
@@ -102,8 +101,6 @@ layout_mode = 1
 unique_name_in_owner = true
 layout_mode = 1
 
-[connection signal="pressed" from="CenterContainer/MenuPanel/MarginContainer/VBoxContainer/NewGameButton" to="." method="_on_new_game_button_pressed"]
-[connection signal="pressed" from="CenterContainer/MenuPanel/MarginContainer/VBoxContainer/ContinueButton" to="." method="_on_continue_button_pressed"]
 [connection signal="pressed" from="CenterContainer/MenuPanel/MarginContainer/VBoxContainer/SettingsButton" to="." method="_on_settings_button_pressed"]
 [connection signal="pressed" from="CenterContainer/MenuPanel/MarginContainer/VBoxContainer/ShopButton" to="." method="_on_shop_button_pressed"]
 [connection signal="pressed" from="CenterContainer/MenuPanel/MarginContainer/VBoxContainer/QuitButton" to="." method="_on_quit_button_pressed"]

@@ -3,12 +3,13 @@ extends RefCounted
 
 
 static func get_demo_locations() -> Array[HubLocationData]:
+	## Anchors tuned to landmarks in assets/art/hub/sect_mountain.png
 	return [
 		_create(
 			"training_grounds",
 			"Training Grounds",
 			"Practice forms and basic cultivation drills.",
-			Vector2(0.28, 0.62),
+			Vector2(0.58, 0.76),
 			GameEnums.HubContentType.DIALOGUE,
 			"training_grounds_intro"
 		),
@@ -16,7 +17,7 @@ static func get_demo_locations() -> Array[HubLocationData]:
 			"elders_pavilion",
 			"Elder's Pavilion",
 			"Seek guidance from the sect elder.",
-			Vector2(0.52, 0.38),
+			Vector2(0.44, 0.42),
 			GameEnums.HubContentType.DIALOGUE,
 			"elder_audience"
 		),
@@ -24,7 +25,7 @@ static func get_demo_locations() -> Array[HubLocationData]:
 			"mountain_gate",
 			"Mountain Gate",
 			"A guarded path where rivals sometimes challenge disciples.",
-			Vector2(0.74, 0.58),
+			Vector2(0.28, 0.58),
 			GameEnums.HubContentType.COMBAT,
 			"mountain_gate_1v1"
 		),
@@ -32,7 +33,7 @@ static func get_demo_locations() -> Array[HubLocationData]:
 			"outer_slope",
 			"Outer Slope",
 			"Two watchers guard the trail. Expect a harder skirmish.",
-			Vector2(0.82, 0.42),
+			Vector2(0.84, 0.40),
 			GameEnums.HubContentType.COMBAT,
 			"mountain_gate_1v2"
 		),
@@ -40,7 +41,7 @@ static func get_demo_locations() -> Array[HubLocationData]:
 			"market_path",
 			"Market Path",
 			"A trail leading toward traveling merchants.",
-			Vector2(0.42, 0.78),
+			Vector2(0.72, 0.84),
 			GameEnums.HubContentType.SHOP,
 			"market_visit"
 		),

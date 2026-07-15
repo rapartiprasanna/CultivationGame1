@@ -7,6 +7,7 @@ const TYPEWRITER_CHARS_PER_SECOND: float = 48.0
 const MAX_BACKLOG_ENTRIES: int = 40
 
 @onready var title_label: Label = %TitleLabel
+@onready var portrait_texture: TextureRect = %PortraitTexture
 @onready var portrait_color: ColorRect = %PortraitColor
 @onready var expression_label: Label = %ExpressionLabel
 @onready var speaker_label: Label = %SpeakerLabel
@@ -173,7 +174,17 @@ func _go_to_line_or_finish(next_line_id: String) -> void:
 
 func _apply_portrait(speaker_name: String, expression_key: String) -> void:
 	expression_label.text = expression_key.capitalize()
-	# Placeholder palette until static portraits exist. Instant "swap" via color.
+	var texture: Texture2D = PortraitCatalog.get_portrait(speaker_name, expression_key)
+	if texture != null:
+		portrait_texture.texture = texture
+		portrait_texture.visible = true
+		portrait_color.visible = false
+		return
+
+	## Fallback color stub for speakers without art yet.
+	portrait_texture.texture = null
+	portrait_texture.visible = false
+	portrait_color.visible = true
 	match speaker_name:
 		"Instructor":
 			portrait_color.color = Color(0.22, 0.36, 0.42, 1.0)

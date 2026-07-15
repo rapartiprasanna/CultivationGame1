@@ -1,26 +1,19 @@
 extends Control
 
-@onready var continue_button: Button = %ContinueButton
 @onready var settings_overlay: PanelContainer = %SettingsOverlay
 @onready var shop_overlay: PanelContainer = %ShopOverlay
+@onready var file_select_panel: VBoxContainer = %FileSelectPanel
 
 
 func _ready() -> void:
-	continue_button.disabled = not GameStateManager.has_save_data()
 	_hide_overlays()
+	if file_select_panel.has_method("refresh_slots"):
+		file_select_panel.refresh_slots()
 
 
 func _hide_overlays() -> void:
 	settings_overlay.hide_overlay()
 	shop_overlay.hide_overlay()
-
-
-func _on_new_game_button_pressed() -> void:
-	GameStateManager.start_new_game()
-
-
-func _on_continue_button_pressed() -> void:
-	GameStateManager.continue_game()
 
 
 func _on_settings_button_pressed() -> void:

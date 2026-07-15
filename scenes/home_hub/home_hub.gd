@@ -14,6 +14,7 @@ func _ready() -> void:
 	_populate_hotspots()
 	_hide_panels()
 	_refresh_info_after_return()
+	GameStateManager.autosave()
 
 
 func _hide_panels() -> void:
@@ -57,32 +58,24 @@ func _on_hotspot_pressed(location: HubLocationData) -> void:
 		GameEnums.HubContentType.COMBAT:
 			GameStateManager.start_combat(location.narrative_trigger_id)
 		GameEnums.HubContentType.SHOP:
-			profile_panel.hide_overlay()
-			calendar_panel.hide_overlay()
-			settings_overlay.hide_overlay()
+			_hide_panels()
 			shop_overlay.show_overlay()
 		_:
 			push_warning("Unhandled hub content type for location '%s'." % location.id)
 
 
 func _on_settings_button_pressed() -> void:
-	profile_panel.hide_overlay()
-	calendar_panel.hide_overlay()
-	shop_overlay.hide_overlay()
+	_hide_panels()
 	settings_overlay.show_overlay()
 
 
 func _on_profile_button_pressed() -> void:
-	calendar_panel.hide_overlay()
-	settings_overlay.hide_overlay()
-	shop_overlay.hide_overlay()
+	_hide_panels()
 	profile_panel.show_overlay()
 
 
 func _on_calendar_button_pressed() -> void:
-	profile_panel.hide_overlay()
-	settings_overlay.hide_overlay()
-	shop_overlay.hide_overlay()
+	_hide_panels()
 	calendar_panel.show_overlay()
 
 
