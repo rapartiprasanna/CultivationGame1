@@ -85,6 +85,7 @@ Condensed roadmap from design sessions. **Combat mechanics detail** is in `syste
 | Combat resolution | ✅ Engine live + C5 minimal playback (tweens/flashes/log highlight); full wall-clock scrub remains Phase D |
 | Display / window | ✅ 1280×720 + stretch (`canvas_items` / `expand`); tweak in Project Settings → Display → Window |
 | NPC AoE policy | Fields set; beam AI not queued yet (no NPC beam in demo kit AI) |
+| **Combat polish (C5b)** | ❌ Next up — Direction 1 adopted (`combat-directions.md`): reprice, NPC approach fix, movement intents, sliding playback, VFX, readability |
 | Settings / Shop | Placeholder text only |
 | Chronicle Calendar | ✅ C4: real `RunCalendarState` clock, `ActivityResolver` look-ahead collapse, `MasterChronicle`/`PlayerChronicle`-backed UI; village hubs/travel/forced mains remain Phase D |
 | **Save system** | ✅ File Select: 3 always-visible files on main menu; active-file autosave; no hub picker; delete deferred |
@@ -180,6 +181,52 @@ Not the full wall-clock scrub — just enough motion to sell the timeline model:
 - [x] Interlude checkpoints (C3) respected: `resolution_finished` / defeat signals fire **after** playback; playback exposes `pause()` / `resume()` / `step_boundary` for future mid-replay interludes
 
 **Key files:** `combat/data/combat_playback_step.gd`, `combat/ui/combat_resolution_playback.gd`, `combat/ui/combat_grid_view.gd`, `combat/scenes/combat_arena.gd`, `combat/core/combat_turn_manager.gd`; resolution engine stays logic-instant and records `playback_steps` as a side channel.
+
+#### C5b. Combat polish — Direction 1 (adopted 2026-07-16; outranks C6 shop)
+
+**Decision record & direction trade-offs:** `combat-directions.md` (point-economy rules incl. realm-tier cost scaling, full Direction 2 upgrade spec, archived Directions 3–4, real-time rejection). Combat is a higher priority than shop + inventory; C6/C7 slip behind this phase.
+
+**C5b.1 Point economy reprice (S)** — target 1–3 major actions per turn; Walk/Block stay cheap.
+- [ ] `ActionLibrary`: Punch → 3w/0d (3 pts); Qi Beam → 3w/3d (6 pts); Blink → 4w/0d (4 pts); Walk / Block unchanged. Budgets unchanged (player 10; enemies 6–8).
+- [ ] Mirror changes in `combat/actions/*.tres` (`punch.tres`, `beam.tres`, `blink.tres`) — code and `.tres` currently duplicate; keep in sync (or drop `.tres` if confirmed unused).
+- [ ] Damage retune: melee `attack_points = max(1, windup)` already scales Punch ×3 automatically; verify vs demo HP pools (bandit 18 / sentinel 20 / rival 50) and adjust `technique_power` to keep 1v1 length ~3–5 turns.
+- [ ] Re-verify `intro_bandit_tutorial` scripted turns (Walk → Punch → Block gating) under new costs; bandit swiftness 6 now buys walk + 1 punch.
+- [ ] Update `system-prompt.md` §4.9 kit table (+ §4.2 example) to the new costs.
+- [ ] Update seed-test expectations (`tests/combat/`).
+
+**C5b.2 NPC melee approach bug fix (S)** — enemy currently walks *onto* the player's tile, waits all turn, never punches.
+- [ ] `CombatTurnManager._generate_basic_npc_queue`: walk path ends at the first melee-adjacent tile (drop the target's own tile from `get_manhattan_path` result), so leftover fill queues Punch.
+- [ ] Fix `_fill_aggressive_leftover` edge: planned tile == target tile fails `is_melee_adjacent` (a tile is not adjacent to itself) → no fill at all.
+- [ ] Regression seed test: NPC 3 tiles away with 6 pts ends the turn adjacent **and** having queued/landed a Punch.
+
+**C5b.3 Movement intents + live re-pathing (M–L — structural core)** — movement stops being a frozen tile list; the resolver re-paths tick-by-tick around live occupancy.
+- [ ] `MovementIntent` enum (`combat/enums/combat_enums.gd`): `GO_TO_TILE` / `APPROACH_TARGET` / `RETREAT_FROM_TARGET`; fields on `QueuedCombatAction` (`movement_intent`, existing `target_grid_position` / `target_combatant_id`). `movement_path` becomes a planning-preview estimate only.
+- [ ] Point cost = tile budget allocated at queue time (default: current path estimate; player can trim/extend). Unfinished budget → floating (existing refund rule).
+- [ ] Resolver (`_resolve_movement_ticks`): each tick, compute the next step via BFS on the 8×8 grid avoiding currently occupied tiles; **wait only if fully enclosed** (or detour exceeds remaining budget) instead of today's wait-and-retry-same-tile. Keep same-timestamp swap/chain legality and both-claim-both-wait rule.
+- [ ] `APPROACH_TARGET` terminates at melee adjacency; `RETREAT_FROM_TARGET` steps to maximize distance from target.
+- [ ] Convert NPC AI, out-of-range substitution (`_substitute_walk`), and aggressive leftover fill to intents (one shared "next step toward goal" helper).
+- [ ] **No free auto-approach** (locked): approach and flee cost the same points, or kiting collapses. Convenience = one-click intents, not free movement.
+- [ ] Planning UI: clicking an enemy queues `APPROACH_TARGET`; clicking a tile queues `GO_TO_TILE`; preview renders the estimated path as provisional (dashed / dimmed).
+- [ ] Seed tests: re-path around a stationary blocker; two units crossing paths; swap still legal; enclosed unit waits and refunds.
+
+**C5b.4 Sliding movement presentation, Tier 1 (S–M)** — grid is a planning aid; resolution motion reads as continuous sliding. Logic stays tile-based (Tier 2 / true continuous sim = Direction 2, `combat-directions.md` §4).
+- [ ] `CombatResolutionPlayback`: merge consecutive MOVE steps per combatant into one constant-speed multi-tile path tween (no per-tile stop-start).
+- [ ] Same-timestamp movers animate **concurrently** (today all steps play strictly sequentially).
+- [ ] Optional feel: dim tile borders during the resolution phase.
+
+**C5b.5 Procedural technique VFX (M)** — no sprite sheets; color/size parameterized per technique.
+- [ ] New `PlaybackStepKind`s: `ATTACK_SWING`, `HIT_IMPACT`, `BEAM_LINE`, `MISS_WHIFF`; emitted from `_resolve_simultaneous_damage` / beam pulse / miss paths.
+- [ ] `CombatAction` fields: `vfx_color: Color`, `vfx_scale: float` (different sword-slash techniques = same arc scene, different tint/size/trail).
+- [ ] `combat/vfx/` library: slash arc (`Polygon2D` arc + scale/rotate/fade tween, ~0.2 s), beam (`Line2D` + gradient/scroll shader, pulse per duration tick), impact burst (one `GPUParticles2D` scene tinted per damage channel), damage floaters.
+- [ ] Game feel: 60–80 ms hit-stop + 2–3 px screen shake on `HIT_IMPACT`.
+- [ ] Playback spawns VFX on an overlay layer above `CombatGridView`; logic engine untouched (side-channel steps only, same C5 pattern).
+
+**C5b.6 Planning readability pass (S–M)** — misses must read as "I gambled on their position", not "the game cheated".
+- [ ] Enemy ghost markers: last-turn end position + faded movement trail on the planning grid.
+- [ ] Melee threat ring (adjacency band) toggle around enemies.
+- [ ] Miss feedback: `MISS_WHIFF` VFX + explicit log line ("swings through empty air — the target has moved").
+
+**Exit checkpoint:** playtest 1v1 + 1v2 after C5b. Planning feels great → evaluate Direction 2 upgrade (`combat-directions.md` §4). Still feels like homework → re-read archived Directions 3/4 before authoring more techniques.
 
 #### C6. Shop + inventory (was step 11 — demoted behind loop-critical work)
 - [ ] Item resources + inventory on `PlayerProfile` (or dedicated inventory state)
@@ -347,19 +394,20 @@ Reference `system-prompt.md` §6.
 
 ## Next Session Starter Tasks
 
-Pick up from **Phase C, step C6 (shop + inventory)** unless directed otherwise:
+Pick up from **Phase C, step C5b (combat polish — Direction 1)** unless directed otherwise. Combat outranks shop + inventory (decision 2026-07-16; see `combat-directions.md`):
 
 ```
-1. Item resources + inventory on PlayerProfile (or dedicated inventory state)
-2. Wire Market Path / Shop overlay to real stock + buy flow
-3. Persist inventory in save slot payload (bump SAVE_VERSION via C-infra migrate)
+1. C5b.1 — reprice Punch/Beam/Blink in ActionLibrary + .tres; retune damage; update §4.9 + seed tests
+2. C5b.2 — fix NPC approach bug (walk to adjacent tile, not onto the player; leftover fill punches)
+3. C5b.3 — movement intents + tick-by-tick re-pathing (structural core)
+4. C5b.4–C5b.6 — sliding playback, procedural VFX, planning readability
 ```
 
 **Key files to open:**
-- `ui/overlays/shop_overlay.tscn` / `.gd`, `core/data/player_profile.gd`, `core/save_service.gd`
-- `core/data/hub_location_catalog.gd` (Market Path already routes to shop overlay)
-
-**C5 minimal combat playback is now built** — see `combat/ui/combat_resolution_playback.gd`, `combat/data/combat_playback_step.gd`. Resolution stays logic-instant; the arena replays recorded steps (Walk/Blink tweens, block/interrupt flashes, highlighted log lines) before C3 interludes resume.
+- `combat/data/action_library.gd`, `combat/actions/*.tres` (duplicated definitions — keep in sync)
+- `combat/core/combat_turn_manager.gd` (`_generate_basic_npc_queue`, leftover fill), `combat/core/combat_resolution_engine.gd` (`_resolve_movement_ticks`, substitutions)
+- `combat/ui/combat_resolution_playback.gd`, `combat/data/combat_playback_step.gd` (C5b.4/C5b.5)
+- `docs/manifest/combat-directions.md` (decision record; Direction 2 upgrade spec)
 
 Then proceed C6 (shop) → C7 (settings).
 
@@ -418,4 +466,4 @@ Reference `system-prompt.md` §4.11 for algorithm.
 
 Copy into next chat:
 
-> **Project:** CultivationGame1 (Godot 4.6) at `~/Documents/GodotGames/cultivation-game-1`. Design docs in `docs/manifest/` (`system-prompt.md`, `architecture.md`, `implementation-plan.md`). Phase A–B combat, File Select, C1–C3b intro spine, deferred scene navigation (`navigate_to`), **C4 calendar/chronicle**, and **C5 minimal combat resolution playback** are built. Next: **C6 shop + inventory**, then C7 settings. Phase D: hub map scroll, entrance-exam minigames, dating.
+> **Project:** CultivationGame1 (Godot 4.6) at `~/Documents/GodotGames/cultivation-game-1`. Design docs in `docs/manifest/` (`system-prompt.md`, `architecture.md`, `implementation-plan.md`, `combat-directions.md`). Phase A–B combat, File Select, C1–C3b intro spine, deferred scene navigation (`navigate_to`), **C4 calendar/chronicle**, and **C5 minimal combat resolution playback** are built. Next: **C5b combat polish (Direction 1: reprice to 1–3 actions/turn, NPC approach fix, movement intents + live re-pathing, sliding playback, procedural VFX, planning readability)** per `combat-directions.md`; then C6 shop + inventory, then C7 settings. Phase D: hub map scroll, entrance-exam minigames, dating.

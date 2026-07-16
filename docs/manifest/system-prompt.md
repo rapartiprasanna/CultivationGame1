@@ -201,6 +201,8 @@ Passive mitigation replaced the old "`0` if not blocking" rule — armor/warding
 **Cultivation realm scaling (utility built, not yet wired into demo stats):** `CultivationScaler` (`core/data/cultivation_scaler.gd`) derives a base attribute value and display title from a `(major_level, minor_level)` pair per the geometric realm curve in `cultivation_progression_system.md` §1–2. Demo `PlayerProfile` stats are still hand-authored flat ints; realm-driven stat generation is future work for NPC templates / higher realms beyond the Qi Gathering-scale demo.
 
 ## 4.9 Demo Technique Kit
+> **⚠️ Reprice pending (Phase C5b, adopted 2026-07-16):** target is 1–3 major actions per turn — Punch → 3 pts (3w/0d), Beam → 6 pts (3w/3d), Blink → 4 pts (4w/0d); Walk/Block unchanged. Long-term realm-tier cost scaling rules in `combat-directions.md` §2. Update this table when C5b.1 lands.
+
 | Action | Windup | Duration | Cost | Notes |
 |--------|--------|----------|------|-------|
 | Walk | 0 | 1/tile | 1 pt/tile | Default chase; Manhattan |
