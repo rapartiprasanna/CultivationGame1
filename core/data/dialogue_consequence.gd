@@ -6,7 +6,14 @@ extends Resource
 
 @export var karma_delta: int = 0
 @export var qi_delta: int = 0
-@export var cultivation_level_delta: int = 0
+@export var max_health_delta: int = 0
+@export var swiftness_delta: int = 0
+@export var might_delta: int = 0
+@export var physique_delta: int = 0
+@export var spirit_delta: int = 0
+@export var warding_delta: int = 0
+@export var soul_force_delta: int = 0
+@export var willpower_delta: int = 0
 @export var escort_disciple_affection_delta: int = 0
 @export var set_flags: PackedStringArray = []
 @export var clear_flags: PackedStringArray = []
@@ -22,7 +29,14 @@ func is_empty() -> bool:
 	return (
 		karma_delta == 0
 		and qi_delta == 0
-		and cultivation_level_delta == 0
+		and max_health_delta == 0
+		and swiftness_delta == 0
+		and might_delta == 0
+		and physique_delta == 0
+		and spirit_delta == 0
+		and warding_delta == 0
+		and soul_force_delta == 0
+		and willpower_delta == 0
 		and escort_disciple_affection_delta == 0
 		and set_flags.is_empty()
 		and clear_flags.is_empty()

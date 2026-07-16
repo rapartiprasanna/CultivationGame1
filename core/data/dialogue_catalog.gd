@@ -8,8 +8,12 @@ static func get_script_by_trigger(trigger_id: String) -> DialogueScript:
 	match trigger_id:
 		"training_grounds_intro":
 			return _build_training_grounds_intro()
+		"training_grounds_night_visit":
+			return _build_training_grounds_night_visit()
 		"elder_audience":
 			return _build_elder_audience()
+		"seclusion_meditation":
+			return _build_seclusion_meditation()
 		"intro_departure":
 			return _build_intro_departure()
 		"intro_bandit_ambush":
@@ -67,16 +71,80 @@ static func _build_training_grounds_intro() -> DialogueScript:
 					"drill_yes",
 					"I will train until dusk.",
 					"",
-					_consequence(2, -10, 0, ["trained_morning_drills"])
+					_consequence(2, -10, ["trained_morning_drills"])
 				),
 				_choice(
 					"drill_later",
 					"Perhaps another day.",
 					"",
-					_consequence(-1, 0, 0, [])
+					_consequence(-1, 0, [])
 				),
 			]
 		),
+	]
+	return script
+
+
+static func _build_training_grounds_night_visit() -> DialogueScript:
+	## MasterChronicle "instructor_night_visit" (Calendar / Chronicle demo slice, C4):
+	## fires instead of the regular training beat once the calendar rolls into its
+	## trigger window (day 2-6) at training_grounds.
+	var script := DialogueScript.new()
+	script.id = "training_grounds_night_visit"
+	script.display_title = "A Lantern on the Training Grounds"
+	script.start_line_id = "tgn_1"
+
+	var last := _line(
+		"tgn_2",
+		"Instructor",
+		"stern",
+		"Discipline after dark is worth more than a season of daylight drills. Keep this.",
+		""
+	)
+	last.consequence = _consequence(1, 0, ["completed_night_training_visit"])
+	last.consequence.spirit_delta = 1
+
+	script.lines = [
+		_line(
+			"tgn_1",
+			"Instructor",
+			"neutral",
+			"You find a lantern still burning at the training grounds — [playerName], why are you here so late?",
+			"tgn_2"
+		),
+		last,
+	]
+	return script
+
+
+static func _build_seclusion_meditation() -> DialogueScript:
+	## Seclusion cutscene (system-prompt.md §6.6 step 1): a short beat + stat bump,
+	## regardless of how many days GameStateManager.commit_seclusion advanced.
+	var script := DialogueScript.new()
+	script.id = "seclusion_meditation"
+	script.display_title = "Closed-Door Cultivation"
+	script.start_line_id = "sec_1"
+
+	var last := _line(
+		"sec_2",
+		"Narrator",
+		"neutral",
+		"Qi settles deeper into your meridians. When you open your eyes, the days outside have already passed.",
+		""
+	)
+	last.consequence = _consequence(0, 0, [])
+	last.consequence.spirit_delta = 2
+	last.consequence.willpower_delta = 1
+
+	script.lines = [
+		_line(
+			"sec_1",
+			"Narrator",
+			"neutral",
+			"You seal the chamber door and let the outside world fall away.",
+			"sec_2"
+		),
+		last,
 	]
 	return script
 
@@ -116,19 +184,19 @@ static func _build_elder_audience() -> DialogueScript:
 					"seek_power",
 					"Power enough to never kneel again.",
 					"elder_power",
-					_consequence(-3, 0, 0, ["chose_power_path"])
+					_consequence(-3, 0, ["chose_power_path"])
 				),
 				_choice(
 					"seek_balance",
 					"Balance — strength tempered by restraint.",
 					"elder_balance",
-					_consequence(3, 5, 0, ["chose_balance_path"])
+					_consequence(3, 5, ["chose_balance_path"])
 				),
 				_choice(
 					"seek_guidance",
 					"Only your guidance, Elder.",
 					"elder_guidance",
-					_consequence(1, 0, 0, ["sought_elder_guidance"])
+					_consequence(1, 0, ["sought_elder_guidance"])
 				),
 			]
 		),
@@ -230,7 +298,7 @@ static func _build_intro_bandit_ambush() -> DialogueScript:
 					"hide",
 					"Hide",
 					"",
-					_consequence_with_dialogue(-2, 0, 0, ["hid_from_bandits"], "intro_hide_ending")
+					_consequence_with_dialogue(-2, 0, ["hid_from_bandits"], "intro_hide_ending")
 				),
 				_choice(
 					"fight",
@@ -357,19 +425,19 @@ static func _build_intro_sect_arrival() -> DialogueScript:
 					"exam_power",
 					"To claim strength no one can take from me.",
 					"arr_power",
-					_consequence(-2, 0, 0, ["chose_power_path"])
+					_consequence(-2, 0, ["chose_power_path"])
 				),
 				_choice(
 					"exam_balance",
 					"To grow without trampling those beside me.",
 					"arr_balance",
-					_consequence(3, 0, 0, ["chose_balance_path"])
+					_consequence(3, 0, ["chose_balance_path"])
 				),
 				_choice(
 					"exam_duty",
 					"To repay those who brought me this far.",
 					"arr_duty",
-					_consequence(2, 0, 0, ["chose_duty_path"])
+					_consequence(2, 0, ["chose_duty_path"])
 				),
 			]
 		),
@@ -403,7 +471,7 @@ static func _build_intro_sect_arrival() -> DialogueScript:
 			"",
 			"",
 			"",
-			_consequence(0, 0, 0, ["arrived_at_sect"])
+			_consequence(0, 0, ["arrived_at_sect"])
 		),
 	]
 	return script
@@ -489,7 +557,7 @@ static func _build_intro_bandit_tut_rescue() -> DialogueScript:
 		"Heads up! I've got this one — stay conscious, [playerName]!",
 		""
 	)
-	line.consequence = _consequence(0, 0, 0, ["bandit_rescue_intervened"])
+	line.consequence = _consequence(0, 0, ["bandit_rescue_intervened"])
 	script.lines = [line]
 	return script
 
@@ -508,7 +576,6 @@ static func _build_intro_bandit_tut_end() -> DialogueScript:
 	)
 	line.consequence = _consequence_affection(
 		1,
-		0,
 		0,
 		["completed_combat_tutorial", "fought_the_bandits"],
 		1
@@ -574,13 +641,11 @@ static func _choice(
 static func _consequence(
 	karma_delta: int,
 	qi_delta: int,
-	cultivation_level_delta: int,
 	set_flags: Array[String]
 ) -> DialogueConsequence:
 	var consequence := DialogueConsequence.new()
 	consequence.karma_delta = karma_delta
 	consequence.qi_delta = qi_delta
-	consequence.cultivation_level_delta = cultivation_level_delta
 	consequence.set_flags = PackedStringArray(set_flags)
 	return consequence
 
@@ -588,11 +653,10 @@ static func _consequence(
 static func _consequence_affection(
 	karma_delta: int,
 	qi_delta: int,
-	cultivation_level_delta: int,
 	set_flags: Array[String],
 	affection_delta: int
 ) -> DialogueConsequence:
-	var consequence := _consequence(karma_delta, qi_delta, cultivation_level_delta, set_flags)
+	var consequence := _consequence(karma_delta, qi_delta, set_flags)
 	consequence.escort_disciple_affection_delta = affection_delta
 	return consequence
 
@@ -606,11 +670,10 @@ static func _dialogue_chain(next_script_id: String) -> DialogueConsequence:
 static func _consequence_with_dialogue(
 	karma_delta: int,
 	qi_delta: int,
-	cultivation_level_delta: int,
 	set_flags: Array[String],
 	next_script_id: String
 ) -> DialogueConsequence:
-	var consequence := _consequence(karma_delta, qi_delta, cultivation_level_delta, set_flags)
+	var consequence := _consequence(karma_delta, qi_delta, set_flags)
 	consequence.next_dialogue_script_id = next_script_id
 	return consequence
 

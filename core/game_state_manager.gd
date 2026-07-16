@@ -18,6 +18,8 @@ const ARRIVED_AT_SECT_FLAG := "arrived_at_sect"
 var current_scene: GameEnums.GameScene = GameEnums.GameScene.MAIN_MENU
 var player_profile: PlayerProfile
 var player_chronicle: PlayerChronicle = PlayerChronicle.new()
+## Per-slot calendar clock (system-prompt.md §6.7 "Run calendar state").
+var run_calendar: RunCalendarState = RunCalendarState.new()
 var active_save_slot: int = 0
 
 ## Active content IDs for the current scene transition.
@@ -90,6 +92,7 @@ func load_game(slot_index: int) -> bool:
 
 	player_profile = SaveService.build_profile_from_slot(data)
 	progression_flags = SaveService.build_flags_from_slot(data)
+	run_calendar = SaveService.build_calendar_from_slot(data)
 	active_save_slot = slot_index
 	active_dialogue_trigger_id = ""
 	active_encounter_id = ""
@@ -112,7 +115,7 @@ func save_game(slot_index: int = -1) -> bool:
 		save_completed.emit(target, false)
 		return false
 
-	var ok := SaveService.write_slot(target, player_profile, progression_flags)
+	var ok := SaveService.write_slot(target, player_profile, progression_flags, run_calendar)
 	if ok:
 		active_save_slot = target
 		_persist_global_meta()
@@ -312,6 +315,40 @@ func has_progression_flag(flag_name: String) -> bool:
 	return bool(progression_flags.get(flag_name, false))
 
 
+## Runs the activity resolution algorithm (§6.6) for a hub location before its normal
+## content plays. Returns the MasterChronicleEvent that fired (if any) so the caller
+## can play its dialogue_script_id instead of the location's usual trigger.
+func commit_activity(location: HubLocationData) -> MasterChronicleEvent:
+	if location == null:
+		return null
+	var triggered_event := ActivityResolver.resolve(
+		location.id,
+		location.display_name,
+		location.time_cost_days,
+		run_calendar
+	)
+	if triggered_event != null:
+		player_chronicle.record_encounter(triggered_event.id)
+		_persist_global_meta()
+	return triggered_event
+
+
+## Seclusion never scans for events (§6.6 step 1 — it misses ordinary story beats by
+## design); it just advances the calendar directly before its cutscene dialogue plays.
+func commit_seclusion(location: HubLocationData) -> void:
+	if location == null:
+		return
+	var duration: int = maxi(1, location.time_cost_days)
+	var start_day: int = run_calendar.current_day
+	run_calendar.log_entry(
+		start_day,
+		"%s: sealed the chamber door for %d day%s of closed-door cultivation."
+			% [location.display_name, duration, "" if duration == 1 else "s"],
+		GameEnums.ChronicleEventType.MINOR
+	)
+	run_calendar.current_day = start_day + duration
+
+
 func get_active_dialogue_script() -> DialogueScript:
 	if active_dialogue_trigger_id.is_empty():
 		return null
@@ -328,6 +365,7 @@ func _route_after_file_select() -> void:
 func _begin_new_run(slot_index: int) -> void:
 	player_profile = PlayerProfile.create_default()
 	progression_flags.clear()
+	run_calendar = RunCalendarState.new()
 	active_dialogue_trigger_id = ""
 	active_encounter_id = ""
 	pending_combat_encounter_id = ""
@@ -338,7 +376,7 @@ func _begin_new_run(slot_index: int) -> void:
 	player_profile_changed.emit(player_profile)
 	progression_flags_changed.emit()
 	## Persist immediately so the file exists if the player quits early.
-	SaveService.write_slot(slot_index, player_profile, progression_flags)
+	SaveService.write_slot(slot_index, player_profile, progression_flags, run_calendar)
 	_persist_global_meta()
 
 
@@ -346,13 +384,14 @@ func _reset_slot_for_intro_retry() -> void:
 	## Hide ending: keep the file retryable at intro start without a dead-end.
 	player_profile = PlayerProfile.create_default()
 	progression_flags.clear()
+	run_calendar = RunCalendarState.new()
 	pending_combat_encounter_id = ""
 	pending_dialogue_script_id = ""
 	pending_return_to_main_menu = false
 	last_combat_receipt = null
 	player_profile_changed.emit(player_profile)
 	progression_flags_changed.emit()
-	SaveService.write_slot(active_save_slot, player_profile, progression_flags)
+	SaveService.write_slot(active_save_slot, player_profile, progression_flags, run_calendar)
 	_persist_global_meta()
 
 

@@ -1,11 +1,11 @@
 [gd_scene format=3 uid="uid://cos8gqdkpr4gq"]
 
-[ext_resource type="Script" path="res://scenes/main_menu/main_menu.gd" id="1_main_menu"]
-[ext_resource type="PackedScene" uid="uid://settingsoverlay01" path="res://ui/overlays/settings_overlay.tscn" id="2_settings"]
-[ext_resource type="PackedScene" uid="uid://shopoverlay001" path="res://ui/overlays/shop_overlay.tscn" id="3_shop"]
-[ext_resource type="PackedScene" uid="uid://saveslotsoverlay1" path="res://ui/overlays/save_slots_overlay.tscn" id="4_file_select"]
+[ext_resource type="Script" uid="uid://b0us5g8lfs0e2" path="res://scenes/main_menu/main_menu.gd" id="1_main_menu"]
+[ext_resource type="PackedScene" uid="uid://dgxo3c75b53g7" path="res://ui/overlays/settings_overlay.tscn" id="2_settings"]
+[ext_resource type="PackedScene" uid="uid://bbggidpawmyro" path="res://ui/overlays/shop_overlay.tscn" id="3_shop"]
+[ext_resource type="PackedScene" uid="uid://v1epquds1lhi" path="res://ui/overlays/save_slots_overlay.tscn" id="4_file_select"]
 
-[node name="MainMenu" type="Control"]
+[node name="MainMenu" type="Control" unique_id=1288427244]
 layout_mode = 3
 anchors_preset = 15
 anchor_right = 1.0
@@ -14,7 +14,7 @@ grow_horizontal = 2
 grow_vertical = 2
 script = ExtResource("1_main_menu")
 
-[node name="Background" type="ColorRect" parent="."]
+[node name="Background" type="ColorRect" parent="." unique_id=1735142402]
 layout_mode = 1
 anchors_preset = 15
 anchor_right = 1.0
@@ -23,7 +23,7 @@ grow_horizontal = 2
 grow_vertical = 2
 color = Color(0.08, 0.07, 0.12, 1)
 
-[node name="AccentBand" type="ColorRect" parent="."]
+[node name="AccentBand" type="ColorRect" parent="." unique_id=1353510860]
 layout_mode = 1
 anchors_preset = 10
 anchor_right = 1.0
@@ -31,7 +31,7 @@ offset_bottom = 6.0
 grow_horizontal = 2
 color = Color(0.55, 0.42, 0.18, 1)
 
-[node name="CenterContainer" type="CenterContainer" parent="."]
+[node name="CenterContainer" type="CenterContainer" parent="." unique_id=1139652357]
 layout_mode = 1
 anchors_preset = 15
 anchor_right = 1.0
@@ -39,65 +39,64 @@ anchor_bottom = 1.0
 grow_horizontal = 2
 grow_vertical = 2
 
-[node name="MenuPanel" type="PanelContainer" parent="CenterContainer"]
+[node name="MenuPanel" type="PanelContainer" parent="CenterContainer" unique_id=1219659985]
 custom_minimum_size = Vector2(440, 520)
 layout_mode = 2
 
-[node name="MarginContainer" type="MarginContainer" parent="CenterContainer/MenuPanel"]
+[node name="MarginContainer" type="MarginContainer" parent="CenterContainer/MenuPanel" unique_id=2126024660]
 layout_mode = 2
 theme_override_constants/margin_left = 28
 theme_override_constants/margin_top = 28
 theme_override_constants/margin_right = 28
 theme_override_constants/margin_bottom = 28
 
-[node name="VBoxContainer" type="VBoxContainer" parent="CenterContainer/MenuPanel/MarginContainer"]
+[node name="VBoxContainer" type="VBoxContainer" parent="CenterContainer/MenuPanel/MarginContainer" unique_id=849433010]
 layout_mode = 2
 theme_override_constants/separation = 14
 
-[node name="TitleLabel" type="Label" parent="CenterContainer/MenuPanel/MarginContainer/VBoxContainer"]
+[node name="TitleLabel" type="Label" parent="CenterContainer/MenuPanel/MarginContainer/VBoxContainer" unique_id=203479098]
 layout_mode = 2
 theme_override_font_sizes/font_size = 34
 text = "Cultivation Game"
 horizontal_alignment = 1
 
-[node name="SubtitleLabel" type="Label" parent="CenterContainer/MenuPanel/MarginContainer/VBoxContainer"]
+[node name="SubtitleLabel" type="Label" parent="CenterContainer/MenuPanel/MarginContainer/VBoxContainer" unique_id=17281810]
 layout_mode = 2
 text = "A sect disciple's path begins at the mountain gate."
 horizontal_alignment = 1
 autowrap_mode = 2
 
-[node name="Spacer" type="Control" parent="CenterContainer/MenuPanel/MarginContainer/VBoxContainer"]
+[node name="Spacer" type="Control" parent="CenterContainer/MenuPanel/MarginContainer/VBoxContainer" unique_id=598047795]
 custom_minimum_size = Vector2(0, 8)
 layout_mode = 2
 
-[node name="FileSelectPanel" parent="CenterContainer/MenuPanel/MarginContainer/VBoxContainer" instance=ExtResource("4_file_select")]
+[node name="FileSelectPanel" parent="CenterContainer/MenuPanel/MarginContainer/VBoxContainer" unique_id=1475787734 instance=ExtResource("4_file_select")]
 unique_name_in_owner = true
-layout_mode = 2
 
-[node name="Spacer2" type="Control" parent="CenterContainer/MenuPanel/MarginContainer/VBoxContainer"]
+[node name="Spacer2" type="Control" parent="CenterContainer/MenuPanel/MarginContainer/VBoxContainer" unique_id=355381720]
 custom_minimum_size = Vector2(0, 4)
 layout_mode = 2
 
-[node name="SettingsButton" type="Button" parent="CenterContainer/MenuPanel/MarginContainer/VBoxContainer"]
+[node name="SettingsButton" type="Button" parent="CenterContainer/MenuPanel/MarginContainer/VBoxContainer" unique_id=1160867518]
 unique_name_in_owner = true
 layout_mode = 2
 text = "Settings"
 
-[node name="ShopButton" type="Button" parent="CenterContainer/MenuPanel/MarginContainer/VBoxContainer"]
+[node name="ShopButton" type="Button" parent="CenterContainer/MenuPanel/MarginContainer/VBoxContainer" unique_id=322507990]
 unique_name_in_owner = true
 layout_mode = 2
 text = "Shop"
 
-[node name="QuitButton" type="Button" parent="CenterContainer/MenuPanel/MarginContainer/VBoxContainer"]
+[node name="QuitButton" type="Button" parent="CenterContainer/MenuPanel/MarginContainer/VBoxContainer" unique_id=784077739]
 unique_name_in_owner = true
 layout_mode = 2
 text = "Quit"
 
-[node name="SettingsOverlay" parent="." instance=ExtResource("2_settings")]
+[node name="SettingsOverlay" parent="." unique_id=99307633 instance=ExtResource("2_settings")]
 unique_name_in_owner = true
 layout_mode = 1
 
-[node name="ShopOverlay" parent="." instance=ExtResource("3_shop")]
+[node name="ShopOverlay" parent="." unique_id=829465050 instance=ExtResource("3_shop")]
 unique_name_in_owner = true
 layout_mode = 1
 

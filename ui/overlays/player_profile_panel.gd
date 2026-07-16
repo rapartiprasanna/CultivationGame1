@@ -1,8 +1,11 @@
 extends PanelContainer
 
 @onready var name_value: Label = %NameValue
-@onready var cultivation_value: Label = %CultivationValue
+@onready var health_value: Label = %HealthValue
 @onready var qi_value: Label = %QiValue
+@onready var swiftness_value: Label = %SwiftnessValue
+@onready var might_value: Label = %MightValue
+@onready var physique_value: Label = %PhysiqueValue
 @onready var karma_value: Label = %KarmaValue
 
 signal closed
@@ -17,9 +20,13 @@ func _ready() -> void:
 func refresh(profile: PlayerProfile) -> void:
 	if profile == null:
 		return
-	name_value.text = profile.display_name
-	cultivation_value.text = str(profile.cultivation_level)
+	var shown_name := profile.player_name if not profile.player_name.is_empty() else profile.display_name
+	name_value.text = shown_name
+	health_value.text = "%d / %d" % [profile.current_health, profile.max_health]
 	qi_value.text = "%d / %d" % [profile.current_qi, profile.qi_capacity]
+	swiftness_value.text = str(profile.swiftness)
+	might_value.text = str(profile.might)
+	physique_value.text = str(profile.physique)
 	karma_value.text = str(profile.karma)
 
 

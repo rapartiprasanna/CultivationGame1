@@ -83,12 +83,12 @@ func refresh_from_player(player: CombatantState, selected_action: CombatAction =
 		queue_list.clear()
 		return
 
-	points_label.text = "Points: %d / %d" % [player.allocated_points, player.max_points]
+	points_label.text = "Points: %d / %d" % [player.allocated_points, player.swiftness]
 	floating_label.text = "Floating: %d  |  Remaining: %d" % [
 		player.floating_points,
 		player.get_remaining_points(),
 	]
-	hp_label.text = "HP: %d / %d" % [player.current_hp, player.max_hp]
+	hp_label.text = "HP: %d / %d" % [player.current_health, player.max_health]
 
 	if selected_action != null:
 		detail_label.text = "%s — %s (windup %d, duration %d)" % [

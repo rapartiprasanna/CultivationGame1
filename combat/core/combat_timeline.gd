@@ -109,7 +109,7 @@ func _append_event(
 ) -> void:
 	var timestamp := TurnPacingCalculator.points_to_seconds(
 		point_cursor,
-		combatant.max_points,
+		combatant.swiftness,
 		turn_duration
 	)
 	events.append(CombatTimelineEvent.new(

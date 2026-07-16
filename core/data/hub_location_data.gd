@@ -12,6 +12,9 @@ extends Resource
 @export var content_type: GameEnums.HubContentType = GameEnums.HubContentType.DIALOGUE
 ## Dialogue trigger ID, combat encounter ID, or shop key depending on content_type.
 @export var narrative_trigger_id: String = ""
+## Calendar days this activity costs (0 = instant, no calendar advance / event scan).
+## For SECLUSION locations this also doubles as the seclusion duration.
+@export var time_cost_days: int = 0
 
 
 func refresh_unlock_from_flags() -> void:

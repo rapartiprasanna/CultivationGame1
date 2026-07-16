@@ -11,7 +11,9 @@ static func get_demo_locations() -> Array[HubLocationData]:
 			"Practice forms and basic cultivation drills.",
 			Vector2(0.58, 0.76),
 			GameEnums.HubContentType.DIALOGUE,
-			"training_grounds_intro"
+			"training_grounds_intro",
+			"",
+			1
 		),
 		_create(
 			"elders_pavilion",
@@ -20,6 +22,16 @@ static func get_demo_locations() -> Array[HubLocationData]:
 			Vector2(0.44, 0.42),
 			GameEnums.HubContentType.DIALOGUE,
 			"elder_audience"
+		),
+		_create(
+			"meditation_chamber",
+			"Meditation Chamber",
+			"Seal the door and cultivate in seclusion, heedless of the days outside.",
+			Vector2(0.50, 0.20),
+			GameEnums.HubContentType.SECLUSION,
+			"seclusion_meditation",
+			"",
+			3
 		),
 		_create(
 			"mountain_gate",
@@ -59,7 +71,8 @@ static func _create(
 	anchor_position: Vector2,
 	content_type: GameEnums.HubContentType,
 	trigger_id: String,
-	required_unlock_flag: String = ""
+	required_unlock_flag: String = "",
+	time_cost_days: int = 0
 ) -> HubLocationData:
 	var location := HubLocationData.new()
 	location.id = location_id
@@ -70,4 +83,5 @@ static func _create(
 	location.narrative_trigger_id = trigger_id
 	location.required_unlock_flag = required_unlock_flag
 	location.is_unlocked = required_unlock_flag.is_empty()
+	location.time_cost_days = time_cost_days
 	return location

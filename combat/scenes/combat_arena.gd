@@ -377,8 +377,8 @@ func _return_with_receipt(player_won: bool) -> void:
 	_has_returned = true
 
 	var player: CombatantState = turn_manager.get_player()
-	var hp_remaining: int = player.current_hp if player != null else 0
-	var hp_max: int = player.max_hp if player != null else 0
+	var hp_remaining: int = player.current_health if player != null else 0
+	var hp_max: int = player.max_health if player != null else 0
 	var karma_reward: int = 5 if player_won else 0
 
 	var receipt: CombatReceipt = CombatReceipt.create(

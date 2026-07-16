@@ -57,12 +57,21 @@ func _on_hotspot_pressed(location: HubLocationData) -> void:
 	location_info_label.text = "%s — %s" % [location.display_name, location.description]
 	match location.content_type:
 		GameEnums.HubContentType.DIALOGUE:
-			GameStateManager.start_dialogue(location.narrative_trigger_id)
+			## Activity resolution (§6.6) can collapse into a MasterChronicle event
+			## instead of the location's usual dialogue trigger.
+			var triggered_event := GameStateManager.commit_activity(location)
+			if triggered_event != null and not triggered_event.dialogue_script_id.is_empty():
+				GameStateManager.start_dialogue(triggered_event.dialogue_script_id)
+			else:
+				GameStateManager.start_dialogue(location.narrative_trigger_id)
 		GameEnums.HubContentType.COMBAT:
 			GameStateManager.start_combat(location.narrative_trigger_id)
 		GameEnums.HubContentType.SHOP:
 			_hide_panels()
 			shop_overlay.show_overlay()
+		GameEnums.HubContentType.SECLUSION:
+			GameStateManager.commit_seclusion(location)
+			GameStateManager.start_dialogue(location.narrative_trigger_id)
 		_:
 			push_warning("Unhandled hub content type for location '%s'." % location.id)
 

@@ -24,11 +24,30 @@ static func apply(consequence: DialogueConsequence) -> void:
 			profile.qi_capacity
 		)
 
-	if consequence.cultivation_level_delta != 0:
-		profile.cultivation_level = maxi(
-			1,
-			profile.cultivation_level + consequence.cultivation_level_delta
-		)
+	if consequence.max_health_delta != 0:
+		profile.max_health = maxi(1, profile.max_health + consequence.max_health_delta)
+		profile.current_health = clampi(profile.current_health, 0, profile.max_health)
+
+	if consequence.swiftness_delta != 0:
+		profile.swiftness = maxi(1, profile.swiftness + consequence.swiftness_delta)
+
+	if consequence.might_delta != 0:
+		profile.might = maxi(1, profile.might + consequence.might_delta)
+
+	if consequence.physique_delta != 0:
+		profile.physique = maxi(1, profile.physique + consequence.physique_delta)
+
+	if consequence.spirit_delta != 0:
+		profile.spirit = maxi(1, profile.spirit + consequence.spirit_delta)
+
+	if consequence.warding_delta != 0:
+		profile.warding = maxi(1, profile.warding + consequence.warding_delta)
+
+	if consequence.soul_force_delta != 0:
+		profile.soul_force = maxi(1, profile.soul_force + consequence.soul_force_delta)
+
+	if consequence.willpower_delta != 0:
+		profile.willpower = maxi(1, profile.willpower + consequence.willpower_delta)
 
 	if consequence.escort_disciple_affection_delta != 0:
 		profile.escort_disciple_affection = maxi(

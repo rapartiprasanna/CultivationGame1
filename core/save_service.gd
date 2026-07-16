@@ -3,7 +3,7 @@ extends RefCounted
 
 ## Disk I/O for global meta + per-slot run saves under user://
 
-const SAVE_VERSION := 1
+const SAVE_VERSION := 3
 const SLOT_COUNT := 3
 const GLOBAL_META_PATH := "user://global_meta.json"
 const SAVES_DIR := "user://saves"
@@ -63,14 +63,18 @@ static func has_any_save() -> bool:
 static func peek_slot(slot_index: int) -> Dictionary:
 	if not slot_exists(slot_index):
 		return {}
-	var data := _read_json(slot_path(slot_index))
+	var data := migrate(_read_json(slot_path(slot_index)))
 	if data.is_empty():
 		return {}
+	var profile_data: Variant = data.get("player_profile", {})
+	var might := 15
+	if typeof(profile_data) == TYPE_DICTIONARY:
+		might = int(profile_data.get("might", 15))
 	return {
 		"slot_index": slot_index,
 		"saved_at_unix": int(data.get("saved_at_unix", 0)),
 		"display_name": str(data.get("display_name", "Disciple")),
-		"cultivation_level": int(data.get("cultivation_level", 1)),
+		"might": might,
 		"karma": int(data.get("karma", 0)),
 	}
 
@@ -78,7 +82,8 @@ static func peek_slot(slot_index: int) -> Dictionary:
 static func write_slot(
 	slot_index: int,
 	profile: PlayerProfile,
-	progression_flags: Dictionary
+	progression_flags: Dictionary,
+	run_calendar: RunCalendarState = null
 ) -> bool:
 	if slot_index < 0 or slot_index >= SLOT_COUNT:
 		return false
@@ -91,10 +96,10 @@ static func write_slot(
 		"slot_index": slot_index,
 		"saved_at_unix": int(Time.get_unix_time_from_system()),
 		"display_name": profile.display_name,
-		"cultivation_level": profile.cultivation_level,
 		"karma": profile.karma,
 		"player_profile": _profile_to_dict(profile),
 		"progression_flags": progression_flags.duplicate(true),
+		"run_calendar": run_calendar.to_dict() if run_calendar != null else _default_run_calendar(),
 	}
 	return _write_json(slot_path(slot_index), payload)
 
@@ -105,13 +110,17 @@ static func read_slot(slot_index: int) -> Dictionary:
 	return migrate(_read_json(slot_path(slot_index)))
 
 
-## Identity for v1; future payload fields migrate here.
 static func migrate(data: Dictionary) -> Dictionary:
 	if data.is_empty():
 		return data
 	var version: int = int(data.get("version", 1))
-	if version < 1:
-		data["version"] = 1
+	if version < 2:
+		data = _migrate_v1_to_v2(data)
+		version = 2
+	if version < 3:
+		data = _migrate_v2_to_v3(data)
+		version = 3
+	data["version"] = version
 	return data
 
 
@@ -133,6 +142,14 @@ static func build_flags_from_slot(data: Dictionary) -> Dictionary:
 	return result
 
 
+static func build_calendar_from_slot(data: Dictionary) -> RunCalendarState:
+	var migrated := migrate(data)
+	var calendar_data: Variant = migrated.get("run_calendar", {})
+	if typeof(calendar_data) != TYPE_DICTIONARY:
+		return RunCalendarState.new()
+	return RunCalendarState.from_dict(calendar_data)
+
+
 static func is_valid_slot(slot_index: int) -> bool:
 	return slot_index >= 0 and slot_index < SLOT_COUNT
 
@@ -143,28 +160,87 @@ static func _default_global_meta() -> Dictionary:
 	}
 
 
+static func _default_run_calendar() -> Dictionary:
+	return {
+		"current_day": 1,
+		"activity_log": [],
+		"consumed_event_ids": [],
+	}
+
+
 static func _profile_to_dict(profile: PlayerProfile) -> Dictionary:
 	return {
 		"display_name": profile.display_name,
 		"player_name": profile.player_name,
-		"cultivation_level": profile.cultivation_level,
+		"max_health": profile.max_health,
+		"current_health": profile.current_health,
 		"qi_capacity": profile.qi_capacity,
 		"current_qi": profile.current_qi,
+		"swiftness": profile.swiftness,
+		"might": profile.might,
+		"physique": profile.physique,
+		"spirit": profile.spirit,
+		"warding": profile.warding,
+		"soul_force": profile.soul_force,
+		"willpower": profile.willpower,
 		"karma": profile.karma,
 		"escort_disciple_affection": profile.escort_disciple_affection,
 	}
 
 
 static func _profile_from_dict(data: Dictionary) -> PlayerProfile:
+	var defaults := PlayerProfile.create_default()
 	var profile := PlayerProfile.new()
-	profile.display_name = str(data.get("display_name", "Disciple"))
-	profile.player_name = str(data.get("player_name", ""))
-	profile.cultivation_level = int(data.get("cultivation_level", 1))
-	profile.qi_capacity = int(data.get("qi_capacity", 100))
+	profile.display_name = str(data.get("display_name", defaults.display_name))
+	profile.player_name = str(data.get("player_name", defaults.player_name))
+	profile.max_health = int(data.get("max_health", defaults.max_health))
+	profile.current_health = int(data.get("current_health", profile.max_health))
+	profile.qi_capacity = int(data.get("qi_capacity", defaults.qi_capacity))
 	profile.current_qi = int(data.get("current_qi", profile.qi_capacity))
-	profile.karma = int(data.get("karma", 0))
-	profile.escort_disciple_affection = int(data.get("escort_disciple_affection", 0))
+	profile.swiftness = int(data.get("swiftness", defaults.swiftness))
+	profile.might = int(data.get("might", defaults.might))
+	profile.physique = int(data.get("physique", defaults.physique))
+	profile.spirit = int(data.get("spirit", defaults.spirit))
+	profile.warding = int(data.get("warding", defaults.warding))
+	profile.soul_force = int(data.get("soul_force", defaults.soul_force))
+	profile.willpower = int(data.get("willpower", defaults.willpower))
+	profile.karma = int(data.get("karma", defaults.karma))
+	profile.escort_disciple_affection = int(
+		data.get("escort_disciple_affection", defaults.escort_disciple_affection)
+	)
+	profile.current_health = clampi(profile.current_health, 0, profile.max_health)
+	profile.current_qi = clampi(profile.current_qi, 0, profile.qi_capacity)
 	return profile
+
+
+static func _migrate_v2_to_v3(data: Dictionary) -> Dictionary:
+	## Calendar / Chronicle demo slice (C4): older saves get a fresh run calendar
+	## starting at day 1 — no retroactive log, matching a game that had no clock yet.
+	if not data.has("run_calendar"):
+		data["run_calendar"] = _default_run_calendar()
+	return data
+
+
+static func _migrate_v1_to_v2(data: Dictionary) -> Dictionary:
+	var profile_data: Variant = data.get("player_profile", {})
+	if typeof(profile_data) != TYPE_DICTIONARY:
+		profile_data = {}
+	var migrated := _profile_from_dict(profile_data)
+	var old_level: int = int(profile_data.get("cultivation_level", data.get("cultivation_level", 1)))
+	if not profile_data.has("might"):
+		migrated.might = maxi(1, 14 + old_level)
+	if not profile_data.has("swiftness"):
+		migrated.swiftness = maxi(1, 9 + old_level)
+	if not profile_data.has("max_health"):
+		migrated.max_health = 100
+		migrated.current_health = 100
+	if not profile_data.has("qi_capacity"):
+		var old_qi: int = int(profile_data.get("qi_capacity", 100))
+		migrated.qi_capacity = mini(old_qi, 50) if old_qi > 50 else old_qi
+		migrated.current_qi = clampi(int(profile_data.get("current_qi", migrated.qi_capacity)), 0, migrated.qi_capacity)
+	data["player_profile"] = _profile_to_dict(migrated)
+	data.erase("cultivation_level")
+	return data
 
 
 static func _write_json(path: String, payload: Dictionary) -> bool:

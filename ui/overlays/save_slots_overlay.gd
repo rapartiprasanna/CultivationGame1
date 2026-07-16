@@ -38,10 +38,10 @@ func _format_slot_label(summary: Dictionary) -> String:
 
 	var stamp: int = int(summary.get("saved_at_unix", 0))
 	var when := Time.get_datetime_string_from_unix_time(stamp, true) if stamp > 0 else "?"
-	return "File %d — %s  Lv%d  Karma %d  (%s)" % [
+	return "File %d — %s  Might %d  Karma %d  (%s)" % [
 		human_slot,
 		str(summary.get("display_name", "Disciple")),
-		int(summary.get("cultivation_level", 1)),
+		int(summary.get("might", 15)),
 		int(summary.get("karma", 0)),
 		when,
 	]

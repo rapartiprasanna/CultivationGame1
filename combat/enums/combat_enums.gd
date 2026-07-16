@@ -57,3 +57,11 @@ enum InterludeTriggerType {
 	PLAYER_ACTION_QUEUED,
 	COMBAT_END,
 }
+
+
+## Which combatant stat pair resolves damage for a technique.
+enum DamageStatChannel {
+	PHYSICAL,
+	QI,
+	SOUL,
+}

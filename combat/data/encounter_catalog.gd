@@ -10,28 +10,7 @@ static func build_player() -> CombatantState:
 
 
 static func build_player_from_profile(profile: PlayerProfile) -> CombatantState:
-	var level: int = 1
-	var display: String = "Player"
-	if profile != null:
-		level = maxi(profile.cultivation_level, 1)
-		if not profile.player_name.is_empty():
-			display = profile.player_name
-		elif not profile.display_name.is_empty():
-			display = profile.display_name
-
-	var player := CombatantState.new()
-	player.combatant_id = "player"
-	player.display_name = display
-	player.is_player = true
-	## Simple profile → combat mapping. Karma is unused here.
-	player.max_points = 9 + level
-	player.strength = 10 + level
-	player.defense = 10
-	player.max_hp = 100
-	player.current_hp = 100
-	player.grid_position = Vector2i(1, 3)
-	player.default_mode = CombatEnums.DefaultMode.DEFENSIVE
-	return player
+	return CombatantState.from_player_profile(profile)
 
 
 static func build_enemies(encounter_id: String) -> Array[CombatantState]:
@@ -159,11 +138,15 @@ static func _wounded_bandit() -> CombatantState:
 	var enemy := CombatantState.new()
 	enemy.combatant_id = "bandit_1"
 	enemy.display_name = "Wounded Bandit"
-	enemy.max_points = 6
-	enemy.strength = 6
-	enemy.defense = 6
-	enemy.max_hp = 18
-	enemy.current_hp = 18
+	enemy.swiftness = 6
+	enemy.might = 6
+	enemy.physique = 6
+	enemy.spirit = 4
+	enemy.warding = 4
+	enemy.soul_force = 2
+	enemy.willpower = 3
+	enemy.max_health = 18
+	enemy.current_health = 18
 	enemy.grid_position = Vector2i(5, 3)
 	enemy.default_mode = CombatEnums.DefaultMode.AGGRESSIVE
 	enemy.friendly_fire_policy = CombatEnums.FriendlyFirePolicy.MINIMIZE
@@ -174,11 +157,15 @@ static func _rival_disciple() -> CombatantState:
 	var enemy := CombatantState.new()
 	enemy.combatant_id = "enemy_1"
 	enemy.display_name = "Rival Disciple"
-	enemy.max_points = 8
-	enemy.strength = 10
-	enemy.defense = 8
-	enemy.max_hp = 50
-	enemy.current_hp = 50
+	enemy.swiftness = 8
+	enemy.might = 10
+	enemy.physique = 8
+	enemy.spirit = 8
+	enemy.warding = 7
+	enemy.soul_force = 3
+	enemy.willpower = 5
+	enemy.max_health = 50
+	enemy.current_health = 50
 	enemy.grid_position = Vector2i(6, 3)
 	enemy.default_mode = CombatEnums.DefaultMode.AGGRESSIVE
 	enemy.friendly_fire_policy = CombatEnums.FriendlyFirePolicy.MINIMIZE
@@ -189,11 +176,15 @@ static func _outer_sentinel() -> CombatantState:
 	var enemy := CombatantState.new()
 	enemy.combatant_id = "enemy_2"
 	enemy.display_name = "Outer Sentinel"
-	enemy.max_points = 7
-	enemy.strength = 9
-	enemy.defense = 9
-	enemy.max_hp = 20
-	enemy.current_hp = 20
+	enemy.swiftness = 7
+	enemy.might = 9
+	enemy.physique = 9
+	enemy.spirit = 7
+	enemy.warding = 8
+	enemy.soul_force = 3
+	enemy.willpower = 6
+	enemy.max_health = 20
+	enemy.current_health = 20
 	enemy.grid_position = Vector2i(6, 5)
 	enemy.default_mode = CombatEnums.DefaultMode.DEFENSIVE
 	enemy.friendly_fire_policy = CombatEnums.FriendlyFirePolicy.MINIMIZE

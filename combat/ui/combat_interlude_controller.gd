@@ -140,12 +140,12 @@ func _on_resolution_finished(current_turn: int) -> void:
 	var player := turn_manager.get_player() if turn_manager != null else null
 	if player != null:
 		var ratio: float = 0.0
-		if player.max_hp > 0:
-			ratio = float(player.current_hp) / float(player.max_hp)
+		if player.max_health > 0:
+			ratio = float(player.current_health) / float(player.max_health)
 		for trigger in _triggers:
 			if trigger.matches_hp_below(player.combatant_id, ratio):
-				if player.current_hp <= 0:
-					player.current_hp = 1
+				if player.current_health <= 0:
+					player.current_health = 1
 				_force_win_on_end = true
 				_enqueue(trigger)
 

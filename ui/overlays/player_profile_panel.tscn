@@ -10,9 +10,9 @@ anchor_top = 0.5
 anchor_right = 0.5
 anchor_bottom = 0.5
 offset_left = -220.0
-offset_top = -180.0
+offset_top = -220.0
 offset_right = 220.0
-offset_bottom = 180.0
+offset_bottom = 220.0
 grow_horizontal = 2
 grow_vertical = 2
 script = ExtResource("1_profile")
@@ -26,7 +26,7 @@ theme_override_constants/margin_bottom = 20
 
 [node name="VBoxContainer" type="VBoxContainer" parent="MarginContainer"]
 layout_mode = 2
-theme_override_constants/separation = 10
+theme_override_constants/separation = 8
 
 [node name="TitleLabel" type="Label" parent="MarginContainer/VBoxContainer"]
 layout_mode = 2
@@ -46,18 +46,18 @@ unique_name_in_owner = true
 layout_mode = 2
 text = "Disciple"
 
-[node name="CultivationRow" type="HBoxContainer" parent="MarginContainer/VBoxContainer"]
+[node name="HealthRow" type="HBoxContainer" parent="MarginContainer/VBoxContainer"]
 layout_mode = 2
 
-[node name="CultivationCaption" type="Label" parent="MarginContainer/VBoxContainer/CultivationRow"]
+[node name="HealthCaption" type="Label" parent="MarginContainer/VBoxContainer/HealthRow"]
 layout_mode = 2
 size_flags_horizontal = 3
-text = "Cultivation Level"
+text = "Health"
 
-[node name="CultivationValue" type="Label" parent="MarginContainer/VBoxContainer/CultivationRow"]
+[node name="HealthValue" type="Label" parent="MarginContainer/VBoxContainer/HealthRow"]
 unique_name_in_owner = true
 layout_mode = 2
-text = "1"
+text = "100 / 100"
 
 [node name="QiRow" type="HBoxContainer" parent="MarginContainer/VBoxContainer"]
 layout_mode = 2
@@ -70,7 +70,46 @@ text = "Qi"
 [node name="QiValue" type="Label" parent="MarginContainer/VBoxContainer/QiRow"]
 unique_name_in_owner = true
 layout_mode = 2
-text = "100 / 100"
+text = "50 / 50"
+
+[node name="SwiftnessRow" type="HBoxContainer" parent="MarginContainer/VBoxContainer"]
+layout_mode = 2
+
+[node name="SwiftnessCaption" type="Label" parent="MarginContainer/VBoxContainer/SwiftnessRow"]
+layout_mode = 2
+size_flags_horizontal = 3
+text = "Swiftness"
+
+[node name="SwiftnessValue" type="Label" parent="MarginContainer/VBoxContainer/SwiftnessRow"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "10"
+
+[node name="MightRow" type="HBoxContainer" parent="MarginContainer/VBoxContainer"]
+layout_mode = 2
+
+[node name="MightCaption" type="Label" parent="MarginContainer/VBoxContainer/MightRow"]
+layout_mode = 2
+size_flags_horizontal = 3
+text = "Might"
+
+[node name="MightValue" type="Label" parent="MarginContainer/VBoxContainer/MightRow"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "15"
+
+[node name="PhysiqueRow" type="HBoxContainer" parent="MarginContainer/VBoxContainer"]
+layout_mode = 2
+
+[node name="PhysiqueCaption" type="Label" parent="MarginContainer/VBoxContainer/PhysiqueRow"]
+layout_mode = 2
+size_flags_horizontal = 3
+text = "Physique"
+
+[node name="PhysiqueValue" type="Label" parent="MarginContainer/VBoxContainer/PhysiqueRow"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "12"
 
 [node name="KarmaRow" type="HBoxContainer" parent="MarginContainer/VBoxContainer"]
 layout_mode = 2

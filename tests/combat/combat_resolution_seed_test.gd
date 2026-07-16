@@ -22,7 +22,7 @@ func _test_block_chain_merge() -> PackedStringArray:
 	var failures: PackedStringArray = []
 	var combatant := CombatantState.new()
 	combatant.combatant_id = "p"
-	combatant.max_points = 4
+	combatant.swiftness = 4
 	combatant.grid_position = Vector2i(1, 1)
 	var block := ActionLibrary.create_block()
 	for _i in 3:

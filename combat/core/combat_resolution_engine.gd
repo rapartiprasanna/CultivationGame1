@@ -212,10 +212,11 @@ func _resolve_simultaneous_damage(jobs: Array[Dictionary]) -> void:
 		var damage := DamageCalculator.calculate_final_damage(
 			attack_points,
 			queued_action.action.technique_power,
-			attacker.strength,
-			target.defense,
+			attacker,
+			target,
 			block_factor,
-			queued_action.action.penetration
+			queued_action.action.penetration,
+			DamageCalculator.channel_for_technique(queued_action.action.technique_type)
 		)
 		results.append({
 			"attacker": attacker,
