@@ -6,6 +6,11 @@ signal queue_updated(combatant_id: String)
 signal combat_log_message(message: String)
 signal combat_finished(player_won: bool)
 signal planning_started(turn_number: int)
+## Fired after logic resolve; arena plays visuals then calls notify_playback_finished().
+signal resolution_playback_requested(
+	steps: Array[CombatPlaybackStep],
+	start_positions: Dictionary
+)
 signal resolution_finished(turn_number: int)
 signal combatant_defeated(combatant_id: String)
 signal player_action_queued(action_id: String)
@@ -25,6 +30,8 @@ var resolution_engine: CombatResolutionEngine = CombatResolutionEngine.new()
 
 ## When true, resolution completed but win/loss / next planning is deferred for interludes.
 var _awaiting_resolution_continue: bool = false
+var _awaiting_playback: bool = false
+var _suppress_resolution_logs: bool = false
 var _alive_snapshot: Dictionary = {}
 
 
@@ -40,6 +47,7 @@ func setup_demo_encounter(player: CombatantState, enemies: Array[CombatantState]
 	combatants.append_array(enemies)
 	turn_number = 1
 	_awaiting_resolution_continue = false
+	_awaiting_playback = false
 	_snapshot_alive()
 	_reset_all_turn_state()
 	_set_phase(CombatEnums.CombatPhase.PLANNING)
@@ -156,14 +164,33 @@ func set_player_default_mode(default_mode: CombatEnums.DefaultMode) -> void:
 func lock_in_turn() -> void:
 	if phase != CombatEnums.CombatPhase.PLANNING:
 		return
-	if _awaiting_resolution_continue:
+	if _awaiting_resolution_continue or _awaiting_playback:
 		return
 
 	_generate_npc_queues()
 	_apply_default_leftover_fill()
 	_set_phase(CombatEnums.CombatPhase.RESOLVING)
 	_build_global_timeline()
+
+	var start_positions: Dictionary = {}
+	for combatant in combatants:
+		start_positions[combatant.combatant_id] = combatant.grid_position
+
+	_suppress_resolution_logs = true
 	resolution_engine.resolve(combatants, timeline, grid_size, action_catalog)
+	_suppress_resolution_logs = false
+
+	_awaiting_playback = true
+	var steps: Array[CombatPlaybackStep] = resolution_engine.playback_steps.duplicate()
+	resolution_playback_requested.emit(steps, start_positions)
+
+
+## Arena calls this after C5 visual replay completes (or immediately if skipped).
+func notify_playback_finished() -> void:
+	if not _awaiting_playback:
+		return
+	_awaiting_playback = false
+	## Defeat checkpoints fire after playback so interludes can pause between beats later.
 	_emit_defeated_combatants()
 	_awaiting_resolution_continue = true
 	resolution_finished.emit(turn_number)
@@ -180,11 +207,14 @@ func continue_after_resolution() -> void:
 ## Force a completed outcome (e.g. escort intervention). Skips further planning.
 func force_combat_finished(player_won: bool) -> void:
 	_awaiting_resolution_continue = false
+	_awaiting_playback = false
 	_set_phase(CombatEnums.CombatPhase.COMPLETE)
 	combat_finished.emit(player_won)
 
 
 func _on_resolution_log(message: String) -> void:
+	if _suppress_resolution_logs:
+		return
 	combat_log_message.emit(message)
 
 

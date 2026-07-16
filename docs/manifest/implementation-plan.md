@@ -54,6 +54,14 @@ Condensed roadmap from design sessions. **Combat mechanics detail** is in `syste
 - [x] **Damage mitigation refactor** — `DamageCalculator` replaced the "0 if not blocking" single-ratio mitigation with two additive layers per `cultivation_progression_system.md` §3: always-on **Passive Defense Ratio** (`calculate_passive_mitigation`) + supplementary **Active Block** (`calculate_active_block_mitigation`, penetration-counterable), summed/capped in `calculate_final_mitigation`. `calculate_final_damage` now floors at 1, never 0. No call-site signature changes (`combat/core/combat_resolution_engine.gd` unchanged).
 - [x] **`CultivationScaler` utility** (`core/data/cultivation_scaler.gd`) — realm curve (`MajorRealm` enum, `calculate_base_stat`, `get_cultivation_title`) per `cultivation_progression_system.md` §1–2. Not yet wired into `PlayerProfile`/`CombatantState`; demo stats remain hand-authored flat ints. Wiring it into character sheets (and/or NPC templates for realms above Qi Gathering) is future work.
 
+### Phase C5 — Minimal combat resolution playback ✅
+- [x] **`CombatPlaybackStep`** (`combat/data/combat_playback_step.gd`) + `PlaybackStepKind` enum — MOVE / BLINK / BLOCK_FLASH / INTERRUPT_FLASH / LOG.
+- [x] **`CombatResolutionEngine.playback_steps`** — recorded during logic-instant `resolve()` via `_emit_*` helpers (engine still never waits on the scene tree).
+- [x] **`CombatResolutionPlayback`** (`combat/ui/combat_resolution_playback.gd`) — replays steps with fixed short durations; `pause()` / `resume()` / `step_boundary` for future mid-replay interludes.
+- [x] **`CombatGridView` tween/flash APIs** — `tween_unit_to_tile`, `flash_tile`, `flash_unit`, `set_unit_tile`.
+- [x] **Turn / arena wiring** — `resolution_playback_requested` → arena replay → `notify_playback_finished` → defeat signals + `resolution_finished` (C3 AFTER_RESOLVE / HP_BELOW unchanged, just delayed until after visuals).
+- [x] Combat log lines appended and highlighted as each playback step fires (resolution logs no longer dump all at once).
+
 ### Phase C4 — Calendar / Chronicle demo slice
 - [x] **`RunCalendarState`** (`core/data/run_calendar_state.gd`) — per-slot `current_day`, `activity_log`, `consumed_event_ids`; persisted via `SaveService` (`SAVE_VERSION` bumped 2→3, `migrate` v2→v3 defaults old saves to day 1 / empty log).
 - [x] **`MasterChronicleEvent` + `MasterChronicle`** (`core/data/master_chronicle_event.gd`, `core/data/master_chronicle.gd`) — one demo event: `instructor_night_visit` at `training_grounds`, trigger window day 2–6, duration 1, type `SIDE_STORY`, hooks `training_grounds_night_visit` dialogue.
@@ -74,7 +82,7 @@ Condensed roadmap from design sessions. **Combat mechanics detail** is in `syste
 | Item | Gap |
 |------|-----|
 | Combat arena | ✅ Planning HUD + grid + full resolve + 1v1/1v2; sidebar scroll + pinned Retreat |
-| Combat resolution | ✅ Engine live; visual playback still deferred (C5 minimal / Phase D full) |
+| Combat resolution | ✅ Engine live + C5 minimal playback (tweens/flashes/log highlight); full wall-clock scrub remains Phase D |
 | Display / window | ✅ 1280×720 + stretch (`canvas_items` / `expand`); tweak in Project Settings → Display → Window |
 | NPC AoE policy | Fields set; beam AI not queued yet (no NPC beam in demo kit AI) |
 | Settings / Shop | Placeholder text only |
@@ -164,14 +172,14 @@ Authoring pass for the opening sequence. Full beat-by-beat detail in **Intro Seq
 #### C4. Calendar / Chronicle demo slice (was step 12 — **promoted**) ✅
 The retention hook; must ship in demo. See Calendar / Chronicle Checklist below; full rules in `system-prompt.md` §6. Includes one missable timed event that records to `PlayerChronicle` and shows as a faded future marker on a second run.
 
-#### C5. Minimal combat resolution playback (pulled forward from Phase D, minimal scope)
+#### C5. Minimal combat resolution playback (pulled forward from Phase D, minimal scope) ✅
 Not the full wall-clock scrub — just enough motion to sell the timeline model:
-- [ ] Tween unit markers tile-by-tile on Walk/Blink (fixed short per-step duration, not wall-clock accurate)
-- [ ] Brief visual flash on block windows and interrupt cancels
-- [ ] Combat log lines highlighted as their step plays
-- Interlude checkpoints (C3) must be respected between playback steps so tutorials/cutscenes can pause playback later.
+- [x] Tween unit markers tile-by-tile on Walk/Blink (fixed short per-step duration, not wall-clock accurate)
+- [x] Brief visual flash on block windows and interrupt cancels
+- [x] Combat log lines highlighted as their step plays
+- [x] Interlude checkpoints (C3) respected: `resolution_finished` / defeat signals fire **after** playback; playback exposes `pause()` / `resume()` / `step_boundary` for future mid-replay interludes
 
-**Key files:** `combat/ui/combat_grid_view.gd`, `combat/scenes/combat_arena.gd`; resolution engine stays logic-instant (playback is a replay of the log/timeline, keeping data/view split).
+**Key files:** `combat/data/combat_playback_step.gd`, `combat/ui/combat_resolution_playback.gd`, `combat/ui/combat_grid_view.gd`, `combat/scenes/combat_arena.gd`, `combat/core/combat_turn_manager.gd`; resolution engine stays logic-instant and records `playback_steps` as a side channel.
 
 #### C6. Shop + inventory (was step 11 — demoted behind loop-critical work)
 - [ ] Item resources + inventory on `PlayerProfile` (or dedicated inventory state)
@@ -339,23 +347,21 @@ Reference `system-prompt.md` §6.
 
 ## Next Session Starter Tasks
 
-Pick up from **Phase C, step C5 (minimal combat resolution playback)** unless directed otherwise:
+Pick up from **Phase C, step C6 (shop + inventory)** unless directed otherwise:
 
 ```
-1. Tween unit markers tile-by-tile on Walk/Blink (fixed short per-step duration)
-2. Brief visual flash on block windows and interrupt cancels
-3. Combat log lines highlighted as their step plays
-4. Respect C3 interlude checkpoints between playback steps
+1. Item resources + inventory on PlayerProfile (or dedicated inventory state)
+2. Wire Market Path / Shop overlay to real stock + buy flow
+3. Persist inventory in save slot payload (bump SAVE_VERSION via C-infra migrate)
 ```
 
 **Key files to open:**
-- `combat/ui/combat_grid_view.gd`, `combat/scenes/combat_arena.gd`
-- `combat/core/combat_resolution_engine.gd` (read-only reference — stays logic-instant; playback replays its log/timeline)
-- `combat/ui/combat_interlude_controller.gd` (checkpoint pause contract playback must respect)
+- `ui/overlays/shop_overlay.tscn` / `.gd`, `core/data/player_profile.gd`, `core/save_service.gd`
+- `core/data/hub_location_catalog.gd` (Market Path already routes to shop overlay)
 
-**Calendar / Chronicle (C4) is now built** — see `core/activity_resolver.gd`, `core/data/master_chronicle*.gd`, `core/data/run_calendar_state.gd`, `core/data/place_catalog.gd`, `ui/overlays/chronicle_calendar_panel.*`. Remaining polish (optional, non-blocking): a second day-costing hub activity to exercise multi-day look-ahead lead-in logging; richer per-entry Calendar UI widgets instead of BBCode color tags.
+**C5 minimal combat playback is now built** — see `combat/ui/combat_resolution_playback.gd`, `combat/data/combat_playback_step.gd`. Resolution stays logic-instant; the arena replays recorded steps (Walk/Blink tweens, block/interrupt flashes, highlighted log lines) before C3 interludes resume.
 
-Then proceed C5 (minimal playback) → C6 (shop) → C7 (settings).
+Then proceed C6 (shop) → C7 (settings).
 
 ---
 
@@ -412,4 +418,4 @@ Reference `system-prompt.md` §4.11 for algorithm.
 
 Copy into next chat:
 
-> **Project:** CultivationGame1 (Godot 4.6) at `~/Documents/GodotGames/cultivation-game-1`. Design docs in `docs/manifest/` (`system-prompt.md`, `architecture.md`, `implementation-plan.md`). Phase A–B combat, File Select, C1–C3b intro spine, deferred scene navigation (`navigate_to`), and **C4 calendar/chronicle demo slice** are built. Next: **C5 minimal combat playback**, then C6 shop, C7 settings. Phase D: hub map scroll, entrance-exam minigames, dating.
+> **Project:** CultivationGame1 (Godot 4.6) at `~/Documents/GodotGames/cultivation-game-1`. Design docs in `docs/manifest/` (`system-prompt.md`, `architecture.md`, `implementation-plan.md`). Phase A–B combat, File Select, C1–C3b intro spine, deferred scene navigation (`navigate_to`), **C4 calendar/chronicle**, and **C5 minimal combat resolution playback** are built. Next: **C6 shop + inventory**, then C7 settings. Phase D: hub map scroll, entrance-exam minigames, dating.

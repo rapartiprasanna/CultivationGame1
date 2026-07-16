@@ -65,3 +65,13 @@ enum DamageStatChannel {
 	QI,
 	SOUL,
 }
+
+
+## Visual replay steps recorded during instant resolution (C5).
+enum PlaybackStepKind {
+	LOG,
+	MOVE,
+	BLINK,
+	BLOCK_FLASH,
+	INTERRUPT_FLASH,
+}

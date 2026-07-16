@@ -11,6 +11,8 @@ const BASIC_BLOCK_SKILL_FACTOR := 0.45
 var _combatants: Array[CombatantState] = []
 var _grid_size: Vector2i = Vector2i(8, 8)
 var _action_catalog: Dictionary = {}
+## Structured visual beats for C5 replay (logic stays instant).
+var playback_steps: Array[CombatPlaybackStep] = []
 
 ## combatant_id → QueuedCombatAction cancelled by interrupt (not soft bumps).
 var _cancelled_actions: Dictionary = {}
@@ -35,12 +37,46 @@ func resolve(
 	_active_blocks.clear()
 	_active_windows.clear()
 	_walk_path_cursor.clear()
+	playback_steps.clear()
 
 	var last_timestamp := -1.0
 	for event in timeline.events:
 		if not is_equal_approx(event.timestamp_seconds, last_timestamp):
 			_process_timestamp_group(timeline.get_events_at(event.timestamp_seconds))
 			last_timestamp = event.timestamp_seconds
+
+
+func _emit_log(message: String) -> void:
+	playback_steps.append(CombatPlaybackStep.make_log(message))
+	log_message.emit(message)
+
+
+func _emit_move(combatant: CombatantState, tile: Vector2i, message: String) -> void:
+	playback_steps.append(CombatPlaybackStep.make_move(combatant.combatant_id, tile, message))
+	log_message.emit(message)
+
+
+func _emit_blink(combatant: CombatantState, tile: Vector2i, message: String) -> void:
+	playback_steps.append(CombatPlaybackStep.make_blink(combatant.combatant_id, tile, message))
+	log_message.emit(message)
+
+
+func _emit_block_flash(combatant: CombatantState, message: String) -> void:
+	playback_steps.append(
+		CombatPlaybackStep.make_block_flash(combatant.combatant_id, combatant.grid_position, message)
+	)
+	log_message.emit(message)
+
+
+func _emit_interrupt_flash(combatant: CombatantState, message: String) -> void:
+	playback_steps.append(
+		CombatPlaybackStep.make_interrupt_flash(
+			combatant.combatant_id,
+			combatant.grid_position,
+			message
+		)
+	)
+	log_message.emit(message)
 
 
 func _process_timestamp_group(group: Array[CombatTimelineEvent]) -> void:
@@ -71,12 +107,18 @@ func _process_timestamp_group(group: Array[CombatTimelineEvent]) -> void:
 				}
 				if action.is_block():
 					_active_blocks[event.combatant_id] = action
+					var blocker := _get_combatant(event.combatant_id)
+					if blocker != null:
+						_emit_block_flash(
+							blocker,
+							"%s raises a guard." % blocker.display_name
+						)
 				elif action.is_movement():
 					_walk_path_cursor[event.combatant_id] = 0
 				elif action.technique_type == CombatEnums.TechniqueType.RANGED_LINE:
 					var caster := _get_combatant(event.combatant_id)
 					if caster != null:
-						log_message.emit("%s projects a Qi Beam." % caster.display_name)
+						_emit_log("%s projects a Qi Beam." % caster.display_name)
 			CombatEnums.TimelineEventType.WINDUP_END:
 				## Instant techniques also emit EXECUTION at this timestamp — resolve there only.
 				_clear_window_if_matching(event.combatant_id, event.queued_action, "windup")
@@ -123,7 +165,11 @@ func _collect_execution_job(event: CombatTimelineEvent, damage_jobs: Array[Dicti
 		CombatEnums.TechniqueType.MOVE:
 			pass
 		CombatEnums.TechniqueType.BLOCK:
-			log_message.emit("%s holds a defensive stance." % attacker.display_name)
+			## Duration blocks already flash on DURATION_START; keep instant-block coverage.
+			if not _active_blocks.has(attacker.combatant_id):
+				_emit_block_flash(attacker, "%s holds a defensive stance." % attacker.display_name)
+			else:
+				_emit_log("%s holds a defensive stance." % attacker.display_name)
 		_:
 			pass
 
@@ -142,7 +188,7 @@ func _prepare_melee_job(
 ) -> void:
 	var target := _find_target_for_action(attacker, queued_action)
 	if target == null:
-		log_message.emit("%s's melee attack finds no target." % attacker.display_name)
+		_emit_log("%s's melee attack finds no target." % attacker.display_name)
 		_apply_out_of_range_substitution(attacker, queued_action, null)
 		return
 
@@ -191,7 +237,7 @@ func _prepare_beam_jobs(
 		})
 
 	if not hit_any:
-		log_message.emit("%s's beam finds no one on the line." % attacker.display_name)
+		_emit_log("%s's beam finds no one on the line." % attacker.display_name)
 
 
 func _resolve_simultaneous_damage(jobs: Array[Dictionary]) -> void:
@@ -235,16 +281,21 @@ func _resolve_simultaneous_damage(jobs: Array[Dictionary]) -> void:
 		attacker.last_target_id = target.combatant_id
 
 		var blocked_note := " (blocked)" if result["blocked"] else ""
+		var hit_message: String
 		if result["is_beam"]:
-			log_message.emit(
+			hit_message = (
 				"%s's beam hits %s for %d damage%s."
 				% [attacker.display_name, target.display_name, damage, blocked_note]
 			)
 		else:
-			log_message.emit(
+			hit_message = (
 				"%s hits %s for %d damage%s."
 				% [attacker.display_name, target.display_name, damage, blocked_note]
 			)
+		if result["blocked"]:
+			_emit_block_flash(target, hit_message)
+		else:
+			_emit_log(hit_message)
 
 		_try_interrupt(attacker, target, result["queued_action"])
 
@@ -277,13 +328,15 @@ func _try_interrupt(
 		_cancel_action(target, target_queued)
 		_grant_floating(target, duration_refund)
 		_active_windows.erase(target.combatant_id)
-		log_message.emit(
+		_emit_interrupt_flash(
+			target,
 			"%s interrupts %s's windup — action cancelled%s."
 			% [attacker.display_name, target.display_name, _float_note(duration_refund)]
 		)
 	elif phase == "duration":
 		var refund := _interrupt_duration(target, target_queued)
-		log_message.emit(
+		_emit_interrupt_flash(
+			target,
 			"%s interrupts %s mid-action%s."
 			% [attacker.display_name, target.display_name, _float_note(refund)]
 		)
@@ -334,7 +387,9 @@ func _try_close_with_floating(attacker: CombatantState, target: CombatantState) 
 			return
 		attacker.floating_points -= 1
 		attacker.grid_position = next_tile
-		log_message.emit(
+		_emit_move(
+			attacker,
+			next_tile,
 			"%s spends a floating point to step to %s." % [attacker.display_name, str(next_tile)]
 		)
 
@@ -346,7 +401,7 @@ func _apply_out_of_range_substitution(
 ) -> void:
 	var budget: int = queued_action.get_point_cost()
 	if budget <= 0:
-		log_message.emit("%s's melee attack misses." % attacker.display_name)
+		_emit_log("%s's melee attack misses." % attacker.display_name)
 		return
 
 	if attacker.default_mode == CombatEnums.DefaultMode.AGGRESSIVE:
@@ -365,7 +420,7 @@ func _substitute_walk(
 		preferred = _pick_chase_target(attacker)
 	if preferred == null:
 		_grant_floating(attacker, budget)
-		log_message.emit(
+		_emit_log(
 			"%s's attack fails; %d points float (no chase target)."
 			% [attacker.display_name, budget]
 		)
@@ -383,18 +438,20 @@ func _substitute_walk(
 			break
 		attacker.grid_position = next_tile
 		steps_taken += 1
-		log_message.emit(
+		_emit_move(
+			attacker,
+			next_tile,
 			"%s aggressively advances to %s." % [attacker.display_name, str(next_tile)]
 		)
 
 	var leftover := budget - steps_taken
 	_grant_floating(attacker, leftover)
 	if steps_taken == 0 and leftover > 0:
-		log_message.emit(
+		_emit_log(
 			"%s's melee misses; %d points float." % [attacker.display_name, leftover]
 		)
 	elif leftover > 0:
-		log_message.emit(
+		_emit_log(
 			"%s has %d floating points left after chasing." % [attacker.display_name, leftover]
 		)
 
@@ -403,7 +460,7 @@ func _substitute_block(attacker: CombatantState, budget: int) -> void:
 	var block_action := _action_catalog.get(ActionLibrary.BLOCK_ID) as CombatAction
 	if block_action == null:
 		_grant_floating(attacker, budget)
-		log_message.emit(
+		_emit_log(
 			"%s's melee misses; %d points float." % [attacker.display_name, budget]
 		)
 		return
@@ -411,7 +468,8 @@ func _substitute_block(attacker: CombatantState, budget: int) -> void:
 	## Instant defensive fallback: activate block window for this timestamp group.
 	_active_blocks[attacker.combatant_id] = block_action
 	_grant_floating(attacker, maxi(0, budget - 1))
-	log_message.emit(
+	_emit_block_flash(
+		attacker,
 		"%s shifts to a defensive stance instead of striking%s."
 		% [attacker.display_name, _float_note(maxi(0, budget - 1))]
 	)
@@ -475,7 +533,7 @@ func _resolve_movement_ticks(ticks: Array[CombatTimelineEvent]) -> void:
 			continue
 
 		if bumped_ids.has(combatant_id):
-			log_message.emit(
+			_emit_log(
 				"%s is blocked at %s — waits for the path to clear."
 				% [combatant.display_name, str(dest)]
 			)
@@ -483,7 +541,11 @@ func _resolve_movement_ticks(ticks: Array[CombatTimelineEvent]) -> void:
 
 		combatant.grid_position = dest
 		_walk_path_cursor[combatant_id] = cursor + 1
-		log_message.emit("%s steps to %s." % [combatant.display_name, str(dest)])
+		_emit_move(
+			combatant,
+			dest,
+			"%s steps to %s." % [combatant.display_name, str(dest)]
+		)
 
 
 func _finish_duration(event: CombatTimelineEvent) -> void:
@@ -495,11 +557,11 @@ func _finish_duration(event: CombatTimelineEvent) -> void:
 	if action.is_block():
 		if _active_blocks.get(event.combatant_id) == action:
 			_active_blocks.erase(event.combatant_id)
-		log_message.emit("%s ends their defensive stance." % combatant.display_name)
+		_emit_log("%s ends their defensive stance." % combatant.display_name)
 	elif action.is_movement():
 		_refund_unfinished_walk(combatant, event.queued_action)
 	elif action.technique_type == CombatEnums.TechniqueType.RANGED_LINE:
-		log_message.emit("%s's Qi Beam dissipates." % combatant.display_name)
+		_emit_log("%s's Qi Beam dissipates." % combatant.display_name)
 
 
 func _refund_unfinished_walk(combatant: CombatantState, queued_action: QueuedCombatAction) -> void:
@@ -514,7 +576,7 @@ func _refund_unfinished_walk(combatant: CombatantState, queued_action: QueuedCom
 		points_per_tile = maxi(1, queued_action.action.duration_points)
 	var refund: int = remaining_tiles * points_per_tile
 	_grant_floating(combatant, refund)
-	log_message.emit(
+	_emit_log(
 		"%s's Walk ends early (%d points float from unfinished tiles)."
 		% [combatant.display_name, refund]
 	)
@@ -524,14 +586,18 @@ func _apply_teleport(combatant: CombatantState, queued_action: QueuedCombatActio
 	var destination := queued_action.target_grid_position
 	var occupant := _get_combatant_at(destination)
 	if occupant != null and occupant.combatant_id != combatant.combatant_id:
-		log_message.emit(
+		_emit_log(
 			"%s fails to Blink — %s occupies %s."
 			% [combatant.display_name, occupant.display_name, str(destination)]
 		)
 		_grant_floating(combatant, queued_action.get_point_cost())
 		return
 	combatant.grid_position = destination
-	log_message.emit("%s blinks to %s." % [combatant.display_name, str(destination)])
+	_emit_blink(
+		combatant,
+		destination,
+		"%s blinks to %s." % [combatant.display_name, str(destination)]
+	)
 
 
 func _pick_chase_target(attacker: CombatantState) -> CombatantState:

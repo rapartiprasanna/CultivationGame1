@@ -213,9 +213,11 @@ combat/
 | `CombatInterludeTrigger` | Checkpoint + dialogue id + tutorial gating fields | ✅ C3 |
 | `CombatInterludeController` | Checkpoint pauses → overlay dialogue → resume / end | ✅ C3 |
 | `CombatDialogueOverlay` | CanvasLayer dim + embedded `DialogueTextboxView` | ✅ C3 |
+| `CombatPlaybackStep` | Structured visual beat recorded during instant resolve | ✅ C5 |
+| `CombatResolutionPlayback` | Replays steps: Walk/Blink tweens, block/interrupt flashes, log highlight; pause API for interludes | ✅ C5 |
 | Movement collision | Soft-block Walk: wait/retry while tile occupied; unfinished tiles → float | ✅ |
 | Sustained beam | Duration ticks pulse damage for anyone on the line | ✅ |
-| Resolution playback | Tweened unit travel / timed timeline playback | ❌ Deferred polish |
+| Resolution playback | C5: tweened Walk/Blink, block/interrupt flashes, highlighted log replay | ✅ Minimal |
 | NPC beam + FF policy | Policy fields on combatants; AI still Walk/Punch only | 🟡 Partial |
 
 ---
@@ -323,8 +325,8 @@ All overlays extend `PanelContainer`, share:
 - **Dialogue playback extraction:** ✅ C2 — embeddable textbox used by combat interludes.
 - **Combat interludes + bandit tutorial + intro plumbing/content:** ✅ C3 / C3b (art still color stubs; optional escort portraits later).
 - **Calendar / Chronicle UI wiring:** ✅ C4 — `RunCalendarState`, `MasterChronicle`, `PlaceCatalog`, `ActivityResolver`, `ChronicleCalendarPanel` all built; see Calendar / Chronicle Architecture above.
+- **Minimal combat resolution playback:** ✅ C5 — `CombatPlaybackStep` recorded by `CombatResolutionEngine`; `CombatResolutionPlayback` tweens markers / flashes blocks & interrupts / highlights log lines; `resolution_finished` deferred until replay ends (C3 interludes unchanged).
 - **Shop + inventory:** Overlay is a stub; item resources / buy flow / save payload not built (Phase C step C6).
-- **Minimal combat resolution playback:** deferred UI polish (**next: C5**).
 - **Hub omnidirectional map scroll:** Phase D.
 - **Qi cost / mastery / cooldown:** Spec only.
 - **Portrait art (partial):** Instructor + Elders wired; intro cast uses color stubs.

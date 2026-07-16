@@ -22,11 +22,14 @@ var _selected_action: CombatAction = null
 var _last_log_count: int = 0
 var _interlude_controller: CombatInterludeController
 var _dialogue_overlay: CombatDialogueOverlay
+var _resolution_playback: CombatResolutionPlayback
 var _encounter_id: String = ""
+var _highlighted_log_index: int = -1
 
 
 func _ready() -> void:
 	_setup_encounter()
+	_setup_playback()
 	_setup_interludes()
 	_connect_signals()
 	_setup_palette()
@@ -43,6 +46,15 @@ func _setup_encounter() -> void:
 	var player := EncounterCatalog.build_player_from_profile(GameStateManager.get_player_profile())
 	var enemies := EncounterCatalog.build_enemies(_encounter_id)
 	turn_manager.setup_demo_encounter(player, enemies)
+
+
+func _setup_playback() -> void:
+	_resolution_playback = CombatResolutionPlayback.new()
+	_resolution_playback.name = "ResolutionPlayback"
+	add_child(_resolution_playback)
+	_resolution_playback.setup(grid_view)
+	_resolution_playback.log_line_requested.connect(_on_playback_log_line)
+	_resolution_playback.playback_finished.connect(_on_playback_finished)
 
 
 func _setup_interludes() -> void:
@@ -81,6 +93,7 @@ func _connect_signals() -> void:
 	turn_manager.combat_finished.connect(_on_combat_finished)
 	turn_manager.queue_updated.connect(_on_queue_updated)
 	turn_manager.phase_changed.connect(_on_phase_changed)
+	turn_manager.resolution_playback_requested.connect(_on_resolution_playback_requested)
 
 	grid_view.tile_clicked.connect(_on_tile_clicked)
 
@@ -96,7 +109,8 @@ func _refresh_all_views() -> void:
 	sidebar.set_phase(turn_manager.phase)
 	sidebar.refresh_from_player(turn_manager.get_player(), _selected_action)
 	_apply_gating_to_sidebar()
-	grid_view.refresh_units(turn_manager.combatants)
+	if _resolution_playback == null or not _resolution_playback.is_playing():
+		grid_view.refresh_units(turn_manager.combatants)
 	_refresh_targeting_highlights()
 
 
@@ -106,11 +120,21 @@ func _apply_gating_to_sidebar() -> void:
 		return
 	var allowed: bool = _interlude_controller.can_lock_in(turn_manager.get_player())
 	sidebar.set_lock_in_gate(allowed, _interlude_controller.get_lock_in_hint())
-	sidebar.set_input_blocked(_interlude_controller.is_input_blocked())
+	sidebar.set_input_blocked(
+		_interlude_controller.is_input_blocked()
+		or (_resolution_playback != null and _resolution_playback.is_playing())
+	)
 
 
 func _on_interlude_input_blocked(blocked: bool) -> void:
-	sidebar.set_input_blocked(blocked)
+	## If an interlude lands mid-playback (future mid-step checkpoints), pause replay.
+	if blocked and _resolution_playback != null and _resolution_playback.is_playing():
+		_resolution_playback.pause()
+	elif not blocked and _resolution_playback != null and _resolution_playback.is_playing():
+		_resolution_playback.resume()
+	sidebar.set_input_blocked(
+		blocked or (_resolution_playback != null and _resolution_playback.is_playing())
+	)
 	if blocked:
 		_clear_targeting()
 	_refresh_all_views()
@@ -138,8 +162,46 @@ func _on_combat_log_message(message: String) -> void:
 	if _last_log_count > 80:
 		log_list.remove_item(0)
 		_last_log_count -= 1
+		if _highlighted_log_index > 0:
+			_highlighted_log_index -= 1
 	log_list.select(log_list.item_count - 1)
 	log_list.ensure_current_is_visible()
+
+
+func _on_playback_log_line(message: String) -> void:
+	_on_combat_log_message(message)
+	_highlight_latest_log_line()
+
+
+func _highlight_latest_log_line() -> void:
+	if log_list.item_count <= 0:
+		return
+	if _highlighted_log_index >= 0 and _highlighted_log_index < log_list.item_count:
+		log_list.set_item_custom_fg_color(_highlighted_log_index, Color(0.82, 0.8, 0.74, 1.0))
+	_highlighted_log_index = log_list.item_count - 1
+	log_list.set_item_custom_fg_color(_highlighted_log_index, Color(1.0, 0.92, 0.55, 1.0))
+	log_list.select(_highlighted_log_index)
+	log_list.ensure_current_is_visible()
+
+
+func _on_resolution_playback_requested(
+	steps: Array[CombatPlaybackStep],
+	start_positions: Dictionary
+) -> void:
+	sidebar.set_input_blocked(true)
+	status_label.text = "Resolving turn…"
+	## Markers are still at pre-resolve tiles; keep them there for replay.
+	_resolution_playback.play(steps, start_positions)
+
+
+func _on_playback_finished() -> void:
+	if _has_returned:
+		return
+	grid_view.clear_highlights()
+	grid_view.refresh_units(turn_manager.combatants)
+	sidebar.refresh_from_player(turn_manager.get_player(), _selected_action)
+	_apply_gating_to_sidebar()
+	turn_manager.notify_playback_finished()
 
 
 func _on_combat_finished(player_won: bool) -> void:
@@ -157,6 +219,8 @@ func _on_action_button_pressed(action_id: String) -> void:
 	if turn_manager.phase != CombatEnums.CombatPhase.PLANNING:
 		return
 	if _interlude_controller != null and _interlude_controller.is_input_blocked():
+		return
+	if _resolution_playback != null and _resolution_playback.is_playing():
 		return
 
 	var action := turn_manager.get_action(action_id)
@@ -216,6 +280,8 @@ func _on_tile_clicked(tile: Vector2i) -> void:
 	if turn_manager.phase != CombatEnums.CombatPhase.PLANNING:
 		return
 	if _interlude_controller != null and _interlude_controller.is_input_blocked():
+		return
+	if _resolution_playback != null and _resolution_playback.is_playing():
 		return
 	if _targeting_mode == TargetingMode.NONE or _selected_action == null:
 		return
@@ -336,6 +402,8 @@ func _refresh_targeting_highlights() -> void:
 func _on_undo_pressed() -> void:
 	if _interlude_controller != null and _interlude_controller.is_input_blocked():
 		return
+	if _resolution_playback != null and _resolution_playback.is_playing():
+		return
 	turn_manager.undo_last_player_action()
 	_clear_targeting()
 	_refresh_all_views()
@@ -343,6 +411,8 @@ func _on_undo_pressed() -> void:
 
 func _on_clear_pressed() -> void:
 	if _interlude_controller != null and _interlude_controller.is_input_blocked():
+		return
+	if _resolution_playback != null and _resolution_playback.is_playing():
 		return
 	turn_manager.clear_player_queue()
 	_clear_targeting()
@@ -352,13 +422,18 @@ func _on_clear_pressed() -> void:
 func _on_lock_in_pressed() -> void:
 	if _interlude_controller != null and _interlude_controller.is_input_blocked():
 		return
+	if _resolution_playback != null and _resolution_playback.is_playing():
+		return
 	if _interlude_controller != null and not _interlude_controller.can_lock_in(turn_manager.get_player()):
 		status_label.text = _interlude_controller.get_lock_in_hint()
 		return
 	_clear_targeting()
 	status_label.text = "Resolving turn…"
 	turn_manager.lock_in_turn()
-	_refresh_all_views()
+	## Do not snap markers to final positions — C5 playback owns the transition.
+	sidebar.set_phase(turn_manager.phase)
+	sidebar.refresh_from_player(turn_manager.get_player(), _selected_action)
+	sidebar.set_input_blocked(true)
 
 
 func _on_default_mode_changed(mode: CombatEnums.DefaultMode) -> void:
@@ -368,6 +443,8 @@ func _on_default_mode_changed(mode: CombatEnums.DefaultMode) -> void:
 func _on_retreat_pressed() -> void:
 	if _interlude_controller != null and _interlude_controller.is_input_blocked():
 		return
+	if _resolution_playback != null and _resolution_playback.is_playing():
+		_resolution_playback.cancel()
 	_return_with_receipt(false)
 
 

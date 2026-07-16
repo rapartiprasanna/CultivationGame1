@@ -95,10 +95,7 @@ func refresh_units(combatants: Array[CombatantState]) -> void:
 		var marker_root := Control.new()
 		marker_root.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		marker_root.size = Vector2(TILE_SIZE, TILE_SIZE)
-		marker_root.position = Vector2(
-			combatant.grid_position.x * (TILE_SIZE + GAP),
-			combatant.grid_position.y * (TILE_SIZE + GAP)
-		)
+		marker_root.position = _tile_to_pixel(combatant.grid_position)
 
 		var badge := ColorRect.new()
 		badge.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -123,6 +120,57 @@ func refresh_units(combatants: Array[CombatantState]) -> void:
 
 		add_child(marker_root)
 		_unit_markers[combatant.combatant_id] = marker_root
+
+
+## Snap a living marker to a tile without rebuilding (used by C5 playback).
+func set_unit_tile(combatant_id: String, tile: Vector2i) -> void:
+	var marker: Control = _unit_markers.get(combatant_id) as Control
+	if marker == null or not is_instance_valid(marker):
+		return
+	marker.position = _tile_to_pixel(tile)
+
+
+func tween_unit_to_tile(combatant_id: String, tile: Vector2i, duration: float) -> Signal:
+	var marker: Control = _unit_markers.get(combatant_id) as Control
+	if marker == null or not is_instance_valid(marker):
+		return get_tree().create_timer(0.0).timeout
+	var tween := create_tween()
+	tween.set_ease(Tween.EASE_OUT)
+	tween.set_trans(Tween.TRANS_QUAD)
+	tween.tween_property(marker, "position", _tile_to_pixel(tile), duration)
+	return tween.finished
+
+
+func flash_tile(tile: Vector2i, color: Color, duration: float) -> Signal:
+	if not _tile_panels.has(tile):
+		return get_tree().create_timer(0.0).timeout
+	_highlights[tile] = color
+	_paint_tile(tile, color)
+	var timer := get_tree().create_timer(duration)
+	timer.timeout.connect(func() -> void:
+		if _highlights.get(tile) == color:
+			_highlights.erase(tile)
+		_refresh_tile_colors()
+	, CONNECT_ONE_SHOT)
+	return timer.timeout
+
+
+func flash_unit(combatant_id: String, color: Color, duration: float) -> Signal:
+	var marker: Control = _unit_markers.get(combatant_id) as Control
+	if marker == null or not is_instance_valid(marker):
+		return get_tree().create_timer(0.0).timeout
+	var original := marker.modulate
+	marker.modulate = color
+	var timer := get_tree().create_timer(duration)
+	timer.timeout.connect(func() -> void:
+		if is_instance_valid(marker):
+			marker.modulate = original
+	, CONNECT_ONE_SHOT)
+	return timer.timeout
+
+
+func _tile_to_pixel(tile: Vector2i) -> Vector2:
+	return Vector2(tile.x * (TILE_SIZE + GAP), tile.y * (TILE_SIZE + GAP))
 
 
 func _enemy_marker_label(combatant: CombatantState) -> String:
