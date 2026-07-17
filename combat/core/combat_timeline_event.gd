@@ -6,7 +6,7 @@ var event_type: CombatEnums.TimelineEventType = CombatEnums.TimelineEventType.EX
 var combatant_id: String = ""
 var queued_action: QueuedCombatAction
 var point_cursor: int = 0
-## For MOVE DURATION_TICK events: which tile in movement_path this tick advances to.
+## For MOVE DURATION_TICK events: which committed movement-budget tick is resolving.
 var path_step_index: int = -1
 
 

@@ -6,7 +6,7 @@
 script = ExtResource("1")
 id = "walk"
 display_name = "Walk"
-description = "Move one tile using Manhattan movement."
+description = "Commit movement points toward a tile or target; live-repaths each tick."
 windup_points = 0
 duration_points = 1
 technique_type = 3

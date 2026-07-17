@@ -109,6 +109,13 @@ func get_primary_enemy_id() -> String:
 	return ""
 
 
+func get_enemy_at_tile(tile: Vector2i) -> CombatantState:
+	for enemy in get_enemies():
+		if enemy.is_alive() and enemy.grid_position == tile:
+			return enemy
+	return null
+
+
 func queue_action_for_player(queued_action: QueuedCombatAction) -> bool:
 	var player := get_player()
 	if player == null or phase != CombatEnums.CombatPhase.PLANNING:
@@ -247,8 +254,20 @@ func _validate_targeting(player: CombatantState, queued_action: QueuedCombatActi
 			combat_log_message.emit("Blink target is outside the arena.")
 			return false
 	elif action.is_movement():
-		if queued_action.movement_path.is_empty():
-			combat_log_message.emit("Walk requires a movement path.")
+		if queued_action.movement_point_budget <= 0:
+			combat_log_message.emit("Walk requires at least one committed movement point.")
+			return false
+		if (
+			queued_action.movement_intent == CombatEnums.MovementIntent.GO_TO_TILE
+			and not GridUtils.is_within_bounds(queued_action.target_grid_position, grid_size)
+		):
+			combat_log_message.emit("Walk target is outside the arena.")
+			return false
+		if (
+			queued_action.movement_intent != CombatEnums.MovementIntent.GO_TO_TILE
+			and queued_action.target_combatant_id.is_empty()
+		):
+			combat_log_message.emit("Target-relative movement requires a combatant target.")
 			return false
 	elif action.technique_type == CombatEnums.TechniqueType.RANGED_LINE:
 		if queued_action.beam_direction == Vector2i.ZERO:
@@ -286,7 +305,7 @@ func _generate_basic_npc_queue(npc: CombatantState) -> void:
 	if walk == null:
 		return
 
-	var path := GridUtils.get_manhattan_path(npc.grid_position, player.grid_position)
+	var path := _get_melee_approach_path(npc.grid_position, player.grid_position)
 	var tiles_to_walk: int = mini(path.size(), npc.get_remaining_points())
 	if tiles_to_walk <= 0:
 		return
@@ -297,7 +316,10 @@ func _generate_basic_npc_queue(npc: CombatantState) -> void:
 
 	var queued_walk := QueuedCombatAction.new()
 	queued_walk.action = walk
+	queued_walk.movement_intent = CombatEnums.MovementIntent.APPROACH_TARGET
+	queued_walk.movement_point_budget = trimmed_path.size()
 	queued_walk.movement_path = trimmed_path
+	queued_walk.target_grid_position = player.grid_position
 	queued_walk.target_combatant_id = player.combatant_id
 	npc.queued_actions.append(queued_walk)
 	npc.allocated_points += queued_walk.get_point_cost()
@@ -332,7 +354,10 @@ func _fill_aggressive_leftover(combatant: CombatantState, remaining: int) -> voi
 		return
 
 	var planned := _planned_position(combatant)
-	if GridUtils.is_melee_adjacent(planned, target.grid_position):
+	if planned == target.grid_position or GridUtils.is_melee_adjacent(
+		planned,
+		target.grid_position
+	):
 		_fill_aggressive_punches(combatant, target, remaining)
 		return
 
@@ -340,7 +365,7 @@ func _fill_aggressive_leftover(combatant: CombatantState, remaining: int) -> voi
 	if walk == null:
 		return
 
-	var path := GridUtils.get_manhattan_path(planned, target.grid_position)
+	var path := _get_melee_approach_path(planned, target.grid_position)
 	var tiles_to_walk: int = mini(path.size(), remaining)
 	if tiles_to_walk <= 0:
 		return
@@ -351,7 +376,10 @@ func _fill_aggressive_leftover(combatant: CombatantState, remaining: int) -> voi
 
 	var queued_walk := QueuedCombatAction.new()
 	queued_walk.action = walk
+	queued_walk.movement_intent = CombatEnums.MovementIntent.APPROACH_TARGET
+	queued_walk.movement_point_budget = trimmed_path.size()
 	queued_walk.movement_path = trimmed_path
+	queued_walk.target_grid_position = target.grid_position
 	queued_walk.target_combatant_id = target.combatant_id
 	combatant.queued_actions.append(queued_walk)
 	combatant.allocated_points += queued_walk.get_point_cost()
@@ -417,6 +445,18 @@ func _planned_position(combatant: CombatantState) -> Vector2i:
 		elif queued_action.action.is_movement() and not queued_action.movement_path.is_empty():
 			planned = queued_action.movement_path.back()
 	return planned
+
+
+func _get_melee_approach_path(
+	from: Vector2i,
+	target_position: Vector2i
+) -> Array[Vector2i]:
+	var path := GridUtils.get_manhattan_path(from, target_position)
+	if not path.is_empty():
+		## The target's occupied tile is never a legal Walk destination. Stopping
+		## one cardinal tile short is also valid 8-way melee adjacency.
+		path.pop_back()
+	return path
 
 
 func _build_global_timeline() -> void:

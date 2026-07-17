@@ -15,6 +15,7 @@ var grid_size: Vector2i = Vector2i(8, 8)
 var _tile_panels: Dictionary = {}
 var _tile_buttons: Dictionary = {}
 var _highlights: Dictionary = {}
+var _provisional_path_tiles: Dictionary = {}
 var _unit_markers: Dictionary = {}
 
 
@@ -79,6 +80,13 @@ func set_highlight(tile: Vector2i, color: Color) -> void:
 
 func set_highlights(tiles: Dictionary) -> void:
 	_highlights = tiles.duplicate()
+	_refresh_tile_colors()
+
+
+func set_provisional_path(tiles: Array[Vector2i]) -> void:
+	_provisional_path_tiles.clear()
+	for tile in tiles:
+		_provisional_path_tiles[tile] = true
 	_refresh_tile_colors()
 
 
@@ -189,6 +197,8 @@ func _refresh_tile_colors() -> void:
 		var color := _base_color_for(tile)
 		if _highlights.has(tile):
 			color = _highlights[tile]
+		elif _provisional_path_tiles.has(tile):
+			color = color.lerp(Color(0.2, 0.55, 0.68, 1.0), 0.35)
 		_paint_tile(tile, color)
 
 

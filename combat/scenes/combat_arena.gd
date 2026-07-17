@@ -112,6 +112,7 @@ func _refresh_all_views() -> void:
 	if _resolution_playback == null or not _resolution_playback.is_playing():
 		grid_view.refresh_units(turn_manager.combatants)
 	_refresh_targeting_highlights()
+	_refresh_movement_preview()
 
 
 func _apply_gating_to_sidebar() -> void:
@@ -301,16 +302,32 @@ func _queue_walk(destination: Vector2i) -> void:
 		status_label.text = "Already on that tile."
 		return
 
+	var target_enemy := turn_manager.get_enemy_at_tile(destination)
+	var movement_intent := CombatEnums.MovementIntent.GO_TO_TILE
+	var target_combatant_id := ""
 	var full_path := GridUtils.get_manhattan_path(origin, destination)
+	if target_enemy != null:
+		movement_intent = CombatEnums.MovementIntent.APPROACH_TARGET
+		target_combatant_id = target_enemy.combatant_id
+		if not full_path.is_empty():
+			full_path.pop_back()
 	if full_path.is_empty():
+		status_label.text = (
+			"Already in melee range."
+			if target_enemy != null
+			else "No Walk path is available."
+		)
 		return
 
 	var player := turn_manager.get_player()
 	if player == null:
 		return
 
-	var remaining := player.get_remaining_points()
-	var tiles_to_walk: int = mini(full_path.size(), remaining)
+	var points_per_tile := maxi(1, _selected_action.get_total_point_cost())
+	var affordable_tiles := floori(
+		float(player.get_remaining_points()) / float(points_per_tile)
+	)
+	var tiles_to_walk: int = mini(full_path.size(), affordable_tiles)
 	if tiles_to_walk <= 0:
 		status_label.text = "Not enough points to Walk."
 		return
@@ -321,8 +338,15 @@ func _queue_walk(destination: Vector2i) -> void:
 
 	var queued := QueuedCombatAction.new()
 	queued.action = _selected_action
+	queued.movement_intent = movement_intent
+	queued.movement_point_budget = tiles_to_walk
 	queued.movement_path = trimmed
-	queued.target_combatant_id = turn_manager.get_primary_enemy_id()
+	queued.target_grid_position = (
+		destination
+		if movement_intent == CombatEnums.MovementIntent.APPROACH_TARGET
+		else trimmed.back()
+	)
+	queued.target_combatant_id = target_combatant_id
 	turn_manager.queue_action_for_player(queued)
 	_clear_targeting()
 	_refresh_all_views()
@@ -397,6 +421,21 @@ func _refresh_targeting_highlights() -> void:
 						highlights[tile] = Color(0.75, 0.55, 0.2, 0.75)
 
 	grid_view.set_highlights(highlights)
+
+
+func _refresh_movement_preview() -> void:
+	var preview_tiles: Array[Vector2i] = []
+	if turn_manager.phase != CombatEnums.CombatPhase.PLANNING:
+		grid_view.set_provisional_path(preview_tiles)
+		return
+	var player := turn_manager.get_player()
+	if player != null:
+		for queued_action in player.queued_actions:
+			if queued_action.action == null or not queued_action.action.is_movement():
+				continue
+			for tile in queued_action.movement_path:
+				preview_tiles.append(tile)
+	grid_view.set_provisional_path(preview_tiles)
 
 
 func _on_undo_pressed() -> void:

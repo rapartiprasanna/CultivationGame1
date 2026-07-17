@@ -12,7 +12,7 @@ static func create_walk() -> CombatAction:
 	var action := CombatAction.new()
 	action.id = WALK_ID
 	action.display_name = "Walk"
-	action.description = "Move one tile using Manhattan movement."
+	action.description = "Commit movement points toward a tile or target; live-repaths each tick."
 	action.windup_points = 0
 	action.duration_points = 1
 	action.technique_type = CombatEnums.TechniqueType.MOVE
@@ -27,7 +27,7 @@ static func create_punch() -> CombatAction:
 	action.id = PUNCH_ID
 	action.display_name = "Punch"
 	action.description = "Basic melee strike against an adjacent target."
-	action.windup_points = 1
+	action.windup_points = 3
 	action.duration_points = 0
 	action.technique_type = CombatEnums.TechniqueType.MELEE
 	action.technique_power = 1.0
@@ -57,8 +57,8 @@ static func create_beam() -> CombatAction:
 	action.id = BEAM_ID
 	action.display_name = "Qi Beam"
 	action.description = "Sustained line attack; damages each duration tick. Partial block penetration."
-	action.windup_points = 2
-	action.duration_points = 2
+	action.windup_points = 3
+	action.duration_points = 3
 	action.technique_type = CombatEnums.TechniqueType.RANGED_LINE
 	action.technique_power = 2.8
 	action.stability = 4
@@ -74,7 +74,7 @@ static func create_blink() -> CombatAction:
 	action.id = BLINK_ID
 	action.display_name = "Blink"
 	action.description = "Teleport to a tile within Chebyshev range."
-	action.windup_points = 2
+	action.windup_points = 4
 	action.duration_points = 0
 	action.technique_type = CombatEnums.TechniqueType.TELEPORT
 	action.technique_power = 0.0

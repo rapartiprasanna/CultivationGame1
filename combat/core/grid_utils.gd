@@ -57,6 +57,130 @@ static func get_manhattan_path(from: Vector2i, to: Vector2i) -> Array[Vector2i]:
 	return path
 
 
+static func get_shortest_path_avoiding(
+	from: Vector2i,
+	to: Vector2i,
+	grid_size: Vector2i,
+	blocked_tiles: Dictionary,
+	allow_occupied_goal: bool = false
+) -> Array[Vector2i]:
+	var goals: Dictionary = {to: true}
+	return get_shortest_path_to_any(
+		from,
+		goals,
+		grid_size,
+		blocked_tiles,
+		allow_occupied_goal
+	)
+
+
+static func get_shortest_path_to_any(
+	from: Vector2i,
+	goal_tiles: Dictionary,
+	grid_size: Vector2i,
+	blocked_tiles: Dictionary,
+	allow_occupied_goal: bool = false
+) -> Array[Vector2i]:
+	var empty: Array[Vector2i] = []
+	if goal_tiles.has(from):
+		return empty
+
+	var frontier: Array[Vector2i] = [from]
+	var frontier_cursor := 0
+	var visited: Dictionary = {from: true}
+	var parents: Dictionary = {}
+
+	while frontier_cursor < frontier.size():
+		var current: Vector2i = frontier[frontier_cursor]
+		frontier_cursor += 1
+		for direction in CARDINAL_DIRECTIONS:
+			var neighbor := current + direction
+			if not is_within_bounds(neighbor, grid_size) or visited.has(neighbor):
+				continue
+			var is_goal := goal_tiles.has(neighbor)
+			if blocked_tiles.has(neighbor) and not (allow_occupied_goal and is_goal):
+				continue
+			visited[neighbor] = true
+			parents[neighbor] = current
+			if is_goal:
+				return _reconstruct_path(from, neighbor, parents)
+			frontier.append(neighbor)
+
+	return empty
+
+
+static func _reconstruct_path(
+	from: Vector2i,
+	destination: Vector2i,
+	parents: Dictionary
+) -> Array[Vector2i]:
+	var reversed_path: Array[Vector2i] = []
+	var cursor := destination
+	while cursor != from:
+		reversed_path.append(cursor)
+		cursor = parents[cursor]
+	reversed_path.reverse()
+	return reversed_path
+
+
+static func get_retreat_path(
+	from: Vector2i,
+	threat_position: Vector2i,
+	grid_size: Vector2i,
+	blocked_tiles: Dictionary,
+	max_steps: int
+) -> Array[Vector2i]:
+	var empty: Array[Vector2i] = []
+	if max_steps <= 0:
+		return empty
+
+	var frontier: Array[Vector2i] = [from]
+	var frontier_cursor := 0
+	var visited: Dictionary = {from: true}
+	var parents: Dictionary = {}
+	var depths: Dictionary = {from: 0}
+	var best_tile := from
+	var best_distance := manhattan_distance(from, threat_position)
+	var best_depth := 0
+
+	while frontier_cursor < frontier.size():
+		var current: Vector2i = frontier[frontier_cursor]
+		frontier_cursor += 1
+		var current_depth: int = int(depths[current])
+		if current_depth >= max_steps:
+			continue
+		for direction in CARDINAL_DIRECTIONS:
+			var neighbor := current + direction
+			if (
+				not is_within_bounds(neighbor, grid_size)
+				or visited.has(neighbor)
+				or blocked_tiles.has(neighbor)
+			):
+				continue
+			var neighbor_depth := current_depth + 1
+			visited[neighbor] = true
+			parents[neighbor] = current
+			depths[neighbor] = neighbor_depth
+			frontier.append(neighbor)
+
+			var distance := manhattan_distance(neighbor, threat_position)
+			if (
+				distance > best_distance
+				or (
+					distance == best_distance
+					and best_tile != from
+					and neighbor_depth < best_depth
+				)
+			):
+				best_tile = neighbor
+				best_distance = distance
+				best_depth = neighbor_depth
+
+	if best_tile == from:
+		return empty
+	return _reconstruct_path(from, best_tile, parents)
+
+
 static func get_line_tiles(origin: Vector2i, direction: Vector2i, length: int) -> Array[Vector2i]:
 	var normalized_direction := direction.sign()
 	if normalized_direction == Vector2i.ZERO:

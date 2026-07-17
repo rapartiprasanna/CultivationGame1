@@ -44,9 +44,10 @@ func build_for_combatant(combatant: CombatantState, turn_duration: float) -> voi
 				queued_action,
 				turn_duration
 			)
-			if action.is_movement() and not queued_action.movement_path.is_empty():
+			if action.is_movement():
 				var points_per_tile: int = maxi(1, action.duration_points)
-				for step_index in queued_action.movement_path.size():
+				var tile_budget: int = _get_movement_tile_budget(queued_action)
+				for step_index in tile_budget:
 					cursor_points += points_per_tile
 					_append_event(
 						cursor_points,
@@ -123,9 +124,18 @@ func _append_event(
 
 
 func _get_runtime_duration_points(queued_action: QueuedCombatAction) -> int:
-	if queued_action.action.is_movement() and not queued_action.movement_path.is_empty():
-		return queued_action.movement_path.size() * maxi(1, queued_action.action.duration_points)
+	if queued_action.action.is_movement():
+		return (
+			_get_movement_tile_budget(queued_action)
+			* maxi(1, queued_action.action.duration_points)
+		)
 	return queued_action.action.duration_points
+
+
+static func _get_movement_tile_budget(queued_action: QueuedCombatAction) -> int:
+	if queued_action.movement_point_budget > 0:
+		return queued_action.movement_point_budget
+	return queued_action.movement_path.size()
 
 
 ## Techniques that apply an effect once per duration point (beam on the field, etc.).

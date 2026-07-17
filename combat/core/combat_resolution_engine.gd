@@ -20,7 +20,7 @@ var _cancelled_actions: Dictionary = {}
 var _active_blocks: Dictionary = {}
 ## combatant_id → { queued_action, phase: "windup"|"duration" }
 var _active_windows: Dictionary = {}
-## combatant_id → next path index to attempt for the current Walk.
+## queued-action instance id → successful steps taken for that movement intent.
 var _walk_path_cursor: Dictionary = {}
 
 
@@ -114,7 +114,7 @@ func _process_timestamp_group(group: Array[CombatTimelineEvent]) -> void:
 							"%s raises a guard." % blocker.display_name
 						)
 				elif action.is_movement():
-					_walk_path_cursor[event.combatant_id] = 0
+					_walk_path_cursor[_movement_state_key(event.queued_action)] = 0
 				elif action.technique_type == CombatEnums.TechniqueType.RANGED_LINE:
 					var caster := _get_combatant(event.combatant_id)
 					if caster != null:
@@ -346,11 +346,12 @@ func _interrupt_duration(combatant: CombatantState, queued_action: QueuedCombatA
 	var action := queued_action.action
 	var refund := 0
 
-	if action.is_movement() and not queued_action.movement_path.is_empty():
-		var cursor: int = int(_walk_path_cursor.get(combatant.combatant_id, 0))
-		var remaining: int = maxi(0, queued_action.movement_path.size() - cursor)
+	if action.is_movement():
+		var state_key := _movement_state_key(queued_action)
+		var cursor: int = int(_walk_path_cursor.get(state_key, 0))
+		var remaining: int = maxi(0, _movement_tile_budget(queued_action) - cursor)
 		refund = remaining * maxi(1, action.duration_points)
-		_walk_path_cursor.erase(combatant.combatant_id)
+		_walk_path_cursor.erase(state_key)
 	elif action.is_block():
 		## Demo: drop the block window; leftover duration is not clock-tracked precisely.
 		_active_blocks.erase(combatant.combatant_id)
@@ -370,21 +371,32 @@ func _interrupt_duration(combatant: CombatantState, queued_action: QueuedCombatA
 func _duration_point_budget(queued_action: QueuedCombatAction) -> int:
 	if queued_action.action == null:
 		return 0
-	if queued_action.action.is_movement() and not queued_action.movement_path.is_empty():
-		return queued_action.movement_path.size() * maxi(1, queued_action.action.duration_points)
+	if queued_action.action.is_movement():
+		return (
+			_movement_tile_budget(queued_action)
+			* maxi(1, queued_action.action.duration_points)
+		)
 	return maxi(0, queued_action.action.duration_points)
 
 
 func _try_close_with_floating(attacker: CombatantState, target: CombatantState) -> void:
+	var movement_intent := _make_target_movement_intent(
+		CombatEnums.MovementIntent.APPROACH_TARGET,
+		target,
+		attacker.floating_points
+	)
 	while attacker.floating_points > 0:
 		if GridUtils.is_melee_adjacent(attacker.grid_position, target.grid_position):
 			return
-		var path := GridUtils.get_manhattan_path(attacker.grid_position, target.grid_position)
-		if path.is_empty():
+		var path := _get_live_movement_path(
+			attacker,
+			movement_intent,
+			{},
+			attacker.floating_points
+		)
+		if path.is_empty() or path.size() > attacker.floating_points:
 			return
 		var next_tile: Vector2i = path[0]
-		if not _can_enter_tile(attacker, next_tile):
-			return
 		attacker.floating_points -= 1
 		attacker.grid_position = next_tile
 		_emit_move(
@@ -426,16 +438,25 @@ func _substitute_walk(
 		)
 		return
 
+	var movement_intent := _make_target_movement_intent(
+		CombatEnums.MovementIntent.APPROACH_TARGET,
+		preferred,
+		budget
+	)
 	var steps_taken := 0
 	while steps_taken < budget:
 		if GridUtils.is_melee_adjacent(attacker.grid_position, preferred.grid_position):
 			break
-		var path := GridUtils.get_manhattan_path(attacker.grid_position, preferred.grid_position)
-		if path.is_empty():
+		var remaining_budget := budget - steps_taken
+		var path := _get_live_movement_path(
+			attacker,
+			movement_intent,
+			{},
+			remaining_budget
+		)
+		if path.is_empty() or path.size() > remaining_budget:
 			break
 		var next_tile: Vector2i = path[0]
-		if not _can_enter_tile(attacker, next_tile):
-			break
 		attacker.grid_position = next_tile
 		steps_taken += 1
 		_emit_move(
@@ -476,24 +497,52 @@ func _substitute_block(attacker: CombatantState, budget: int) -> void:
 
 
 func _resolve_movement_ticks(ticks: Array[CombatTimelineEvent]) -> void:
-	var intents: Dictionary = {}
-
+	var moving_ids: Dictionary = {}
 	for tick in ticks:
 		if _is_action_cancelled(tick.combatant_id, tick.queued_action):
 			continue
-		var path: Array[Vector2i] = tick.queued_action.movement_path
-		if path.is_empty():
+		moving_ids[tick.combatant_id] = true
+
+	var intents: Dictionary = {}
+	for tick in ticks:
+		if _is_action_cancelled(tick.combatant_id, tick.queued_action):
+			continue
+		var combatant := _get_combatant(tick.combatant_id)
+		if combatant == null or not combatant.is_alive():
+			continue
+		var queued_action: QueuedCombatAction = tick.queued_action
+		var remaining_tiles := maxi(
+			0,
+			_movement_tile_budget(queued_action) - tick.path_step_index
+		)
+		if remaining_tiles <= 0:
 			continue
 
-		## Soft-block: retry the next unfinished tile each tick; do not permanently cancel.
-		var cursor: int = int(_walk_path_cursor.get(tick.combatant_id, 0))
-		if cursor >= path.size():
+		var path := _get_live_movement_path(
+			combatant,
+			queued_action,
+			moving_ids,
+			remaining_tiles
+		)
+		if path.is_empty():
+			if not _is_movement_goal_reached(combatant, queued_action):
+				_emit_log(
+					"%s has no open route and waits." % combatant.display_name
+				)
+			continue
+		if (
+			queued_action.movement_intent == CombatEnums.MovementIntent.GO_TO_TILE
+			and path.size() > remaining_tiles
+		):
+			_emit_log(
+				"%s cannot finish the detour with %d movement points and waits."
+				% [combatant.display_name, remaining_tiles]
+			)
 			continue
 
 		intents[tick.combatant_id] = {
-			"dest": path[cursor],
+			"dest": path[0],
 			"event": tick,
-			"cursor": cursor,
 		}
 
 	if intents.is_empty():
@@ -507,27 +556,40 @@ func _resolve_movement_ticks(ticks: Array[CombatTimelineEvent]) -> void:
 		(claims[dest] as Array).append(combatant_id)
 
 	var bumped_ids: Dictionary = {}
-
 	for combatant_id in intents.keys():
 		var dest: Vector2i = intents[combatant_id]["dest"]
 		var claimants: Array = claims[dest]
 		if claimants.size() > 1:
 			bumped_ids[combatant_id] = true
-			continue
 
-		var occupant := _get_combatant_at(dest)
-		if occupant == null:
-			continue
-		if occupant.combatant_id == combatant_id:
-			continue
-		## Occupant vacates this tick → allowed (including mutual swaps).
-		if intents.has(occupant.combatant_id):
-			continue
-		bumped_ids[combatant_id] = true
+	## Resolve occupancy dependencies to a fixed point. If B cannot vacate, then
+	## A cannot enter B's tile either; that rejection propagates backward through
+	## the chain. Closed cycles and chains ending in an empty tile survive.
+	var valid_movers: Dictionary = {}
+	for combatant_id in intents.keys():
+		if not bumped_ids.has(combatant_id):
+			valid_movers[combatant_id] = true
+
+	var removed_dependency := true
+	while removed_dependency:
+		removed_dependency = false
+		var invalid_movers: Array[String] = []
+		for combatant_id in valid_movers.keys():
+			var dest: Vector2i = intents[combatant_id]["dest"]
+			var occupant := _get_combatant_at(dest)
+			if (
+				occupant != null
+				and occupant.combatant_id != combatant_id
+				and not valid_movers.has(occupant.combatant_id)
+			):
+				invalid_movers.append(combatant_id)
+		for combatant_id in invalid_movers:
+			valid_movers.erase(combatant_id)
+			bumped_ids[combatant_id] = true
+			removed_dependency = true
 
 	for combatant_id in intents.keys():
 		var dest: Vector2i = intents[combatant_id]["dest"]
-		var cursor: int = intents[combatant_id]["cursor"]
 		var combatant := _get_combatant(combatant_id)
 		if combatant == null:
 			continue
@@ -540,7 +602,10 @@ func _resolve_movement_ticks(ticks: Array[CombatTimelineEvent]) -> void:
 			continue
 
 		combatant.grid_position = dest
-		_walk_path_cursor[combatant_id] = cursor + 1
+		var event: CombatTimelineEvent = intents[combatant_id]["event"]
+		var state_key := _movement_state_key(event.queued_action)
+		var steps_taken: int = int(_walk_path_cursor.get(state_key, 0))
+		_walk_path_cursor[state_key] = steps_taken + 1
 		_emit_move(
 			combatant,
 			dest,
@@ -565,10 +630,11 @@ func _finish_duration(event: CombatTimelineEvent) -> void:
 
 
 func _refund_unfinished_walk(combatant: CombatantState, queued_action: QueuedCombatAction) -> void:
-	var path: Array[Vector2i] = queued_action.movement_path
-	var cursor: int = int(_walk_path_cursor.get(combatant.combatant_id, path.size()))
-	_walk_path_cursor.erase(combatant.combatant_id)
-	var remaining_tiles: int = maxi(0, path.size() - cursor)
+	var tile_budget := _movement_tile_budget(queued_action)
+	var state_key := _movement_state_key(queued_action)
+	var steps_taken: int = int(_walk_path_cursor.get(state_key, 0))
+	_walk_path_cursor.erase(state_key)
+	var remaining_tiles: int = maxi(0, tile_budget - steps_taken)
 	if remaining_tiles <= 0:
 		return
 	var points_per_tile: int = 1
@@ -632,13 +698,118 @@ func _find_target_for_action(
 	return _pick_chase_target(attacker)
 
 
-func _can_enter_tile(mover: CombatantState, tile: Vector2i) -> bool:
-	if not GridUtils.is_within_bounds(tile, _grid_size):
-		return false
-	var occupant := _get_combatant_at(tile)
-	if occupant == null:
-		return true
-	return occupant.combatant_id == mover.combatant_id
+func _get_live_movement_path(
+	mover: CombatantState,
+	queued_action: QueuedCombatAction,
+	moving_ids: Dictionary,
+	remaining_tiles: int
+) -> Array[Vector2i]:
+	var blocked_tiles: Dictionary = {}
+	for combatant in _combatants:
+		if (
+			not combatant.is_alive()
+			or combatant.combatant_id == mover.combatant_id
+			or moving_ids.has(combatant.combatant_id)
+		):
+			continue
+		blocked_tiles[combatant.grid_position] = true
+
+	match queued_action.movement_intent:
+		CombatEnums.MovementIntent.APPROACH_TARGET:
+			var approach_target := _get_movement_target(queued_action)
+			if approach_target == null:
+				var no_target_path: Array[Vector2i] = []
+				return no_target_path
+			var adjacent_goals: Dictionary = {}
+			for direction in GridUtils.ALL_DIRECTIONS:
+				var goal := approach_target.grid_position + direction
+				if GridUtils.is_within_bounds(goal, _grid_size):
+					adjacent_goals[goal] = true
+			return GridUtils.get_shortest_path_to_any(
+				mover.grid_position,
+				adjacent_goals,
+				_grid_size,
+				blocked_tiles
+			)
+		CombatEnums.MovementIntent.RETREAT_FROM_TARGET:
+			var retreat_target := _get_movement_target(queued_action)
+			if retreat_target == null:
+				var no_retreat_path: Array[Vector2i] = []
+				return no_retreat_path
+			return GridUtils.get_retreat_path(
+				mover.grid_position,
+				retreat_target.grid_position,
+				_grid_size,
+				blocked_tiles,
+				remaining_tiles
+			)
+		_:
+			return GridUtils.get_shortest_path_avoiding(
+				mover.grid_position,
+				_get_go_to_tile_goal(queued_action),
+				_grid_size,
+				blocked_tiles
+			)
+
+
+func _is_movement_goal_reached(
+	mover: CombatantState,
+	queued_action: QueuedCombatAction
+) -> bool:
+	match queued_action.movement_intent:
+		CombatEnums.MovementIntent.APPROACH_TARGET:
+			var approach_target := _get_movement_target(queued_action)
+			return (
+				approach_target != null
+				and GridUtils.is_melee_adjacent(
+					mover.grid_position,
+					approach_target.grid_position
+				)
+			)
+		CombatEnums.MovementIntent.RETREAT_FROM_TARGET:
+			return false
+		_:
+			return mover.grid_position == _get_go_to_tile_goal(queued_action)
+
+
+func _get_movement_target(queued_action: QueuedCombatAction) -> CombatantState:
+	if queued_action.target_combatant_id.is_empty():
+		return null
+	var target := _get_combatant(queued_action.target_combatant_id)
+	if target != null and target.is_alive():
+		return target
+	return null
+
+
+func _make_target_movement_intent(
+	intent: CombatEnums.MovementIntent,
+	target: CombatantState,
+	point_budget: int
+) -> QueuedCombatAction:
+	var queued_action := QueuedCombatAction.new()
+	queued_action.movement_intent = intent
+	queued_action.movement_point_budget = point_budget
+	queued_action.target_grid_position = target.grid_position
+	queued_action.target_combatant_id = target.combatant_id
+	return queued_action
+
+
+func _movement_tile_budget(queued_action: QueuedCombatAction) -> int:
+	if queued_action.movement_point_budget > 0:
+		return queued_action.movement_point_budget
+	return queued_action.movement_path.size()
+
+
+func _movement_state_key(queued_action: QueuedCombatAction) -> int:
+	return queued_action.get_instance_id()
+
+
+func _get_go_to_tile_goal(queued_action: QueuedCombatAction) -> Vector2i:
+	if GridUtils.is_within_bounds(queued_action.target_grid_position, _grid_size):
+		return queued_action.target_grid_position
+	if not queued_action.movement_path.is_empty():
+		return queued_action.movement_path.back()
+	return queued_action.target_grid_position
 
 
 func _get_active_block_factor(combatant_id: String) -> float:

@@ -70,7 +70,7 @@ The application architecture relies on a master State Manager that switches betw
 ## 4.2 Turn Duration & Point-to-Time Mapping
 - **Demo turn duration**: Fixed `T = 3.0` seconds per planning/resolution cycle.
 - **Per-fighter mapping**: `time_per_point = T / max_points_this_turn`.
-- **Example**: Player-A (100 max points) vs NPC-B (10 max points) share the same wall-clock turn. A 5-point punch executes every `0.15s` for A and every `1.5s` for B. A can land ~20 punches in the same window B lands ~2.
+- **Example**: A 10-point player and 6-point bandit share the same wall-clock turn. Repriced Punch costs 3 points, so the player can commit at most 3 punches (`0.9s` each) while the bandit can commit at most 2 (`1.5s` each). Movement and Block remain 1-point actions for fine timing.
 - **Future pacing** (`TurnPacingCalculator` stub): Replace fixed `T` with a dynamic algorithm. Candidate formulas:
   - `T = clamp(T_min, T_base + k * sqrt(total_action_count), T_max)`
   - `T = T_base * (max_points_in_encounter / reference_points)`
@@ -85,9 +85,9 @@ Every action has two components:
 
 | Archetype | Example | Resolution |
 |-----------|---------|------------|
-| Instant strike | Punch (1w, 0d) | Effect at windup end |
-| Duration strike / sustained AoE | Sword flurry / Qi Beam (2w, 2d) | Effect over duration — beam pulses once per duration point for anyone on the line |
-| Movement | Walk (0w, 1d per tile) | Position updates over duration; blocked tiles wait/retry within budget |
+| Instant strike | Punch (3w, 0d) | Effect at windup end |
+| Duration strike / sustained AoE | Sword flurry / Qi Beam (3w, 3d) | Effect over duration — beam pulses once per duration point for anyone on the line |
+| Movement | Walk (0w, 1d per tile) | Position updates over duration; each tick live-repaths from its intent |
 | Stance | Block (0w, 1d per pt) | Mitigation active during duration |
 
 - **Repeats**: Allowed in demo. Future: per-action `cooldown_turns`.
@@ -100,7 +100,7 @@ Every action has two components:
 | Canonical unit | **Tiles** (1 tile = 1 Godot unit; ~2 ft is display-only flavor) |
 | Demo grid size | **8×8** (tunable) |
 | Walk cost | **1 point per tile** (Manhattan path) |
-| Occupancy | **One living combatant per tile.** Walk resolves **tile-by-tile**. Cannot enter a tile another unit occupies unless that occupant leaves on the same timestamp (swaps/chains OK). If blocked, the walker **waits on that duration tick** and **retries the same step** on later ticks once the tile clears (within the remaining Walk budget). Unfinished tiles at Walk end refund as **floating**. Two movers claiming the same tile at once both wait and retry. Blink cannot land on an occupied tile. |
+| Occupancy | **One living combatant per tile.** Walk resolves **tile-by-tile from an intent**, re-running BFS each tick around current stationary occupancy. `GO_TO_TILE` targets a tile; `APPROACH_TARGET` stops at melee adjacency; `RETREAT_FROM_TARGET` increases distance. A tile may be entered when its occupant leaves at the same timestamp (swaps/chains OK). Two movers claiming the same tile both wait. A fully enclosed mover—or a GO_TO_TILE detour that cannot finish inside its remaining committed budget—waits; unused movement points refund as **floating**. Blink cannot land on an occupied tile. |
 | Blink range | **Chebyshev** distance; no line-of-sight in demo |
 | Beams / AoE | Measured in **tiles** (Bresenham line for beams) |
 | Friendly fire | **On** for all AoE |
@@ -201,18 +201,18 @@ Passive mitigation replaced the old "`0` if not blocking" rule — armor/warding
 **Cultivation realm scaling (utility built, not yet wired into demo stats):** `CultivationScaler` (`core/data/cultivation_scaler.gd`) derives a base attribute value and display title from a `(major_level, minor_level)` pair per the geometric realm curve in `cultivation_progression_system.md` §1–2. Demo `PlayerProfile` stats are still hand-authored flat ints; realm-driven stat generation is future work for NPC templates / higher realms beyond the Qi Gathering-scale demo.
 
 ## 4.9 Demo Technique Kit
-> **⚠️ Reprice pending (Phase C5b, adopted 2026-07-16):** target is 1–3 major actions per turn — Punch → 3 pts (3w/0d), Beam → 6 pts (3w/3d), Blink → 4 pts (4w/0d); Walk/Block unchanged. Long-term realm-tier cost scaling rules in `combat-directions.md` §2. Update this table when C5b.1 lands.
+> **Repriced in Phase C5b.1 (2026-07-16):** the 10-point player budget now supports 1–3 major actions per turn; Walk/Block remain granular. Long-term realm-tier cost scaling rules are in `combat-directions.md` §2.
 
 | Action | Windup | Duration | Cost | Notes |
 |--------|--------|----------|------|-------|
 | Walk | 0 | 1/tile | 1 pt/tile | Default chase; Manhattan |
-| Punch | 1 | 0 | 1 pt | Melee adjacent; auto-target |
+| Punch | 3 | 0 | 3 pt | Melee adjacent; auto-target |
 | Block | 0 | 1/pt | 1 pt | Merge consecutive; default defensive |
-| Beam | 2 | 2 | 4 pt | Sustained line AoE; damage **each duration tick** while a unit stays on the beam; penetration; friendly fire |
-| Blink | 2 | 0 | 5 pt | Teleport; Chebyshev range **5** |
+| Beam | 3 | 3 | 6 pt | Sustained line AoE; damage **each duration tick** while a unit stays on the beam; penetration; friendly fire |
+| Blink | 4 | 0 | 4 pt | Teleport; Chebyshev range **5** |
 
 ## 4.10 Combat UI Requirements
-**Planning phase**: action queue, skill palette, `allocated / max` points, floating points, selected-action detail panel, undo/clear queue, lock-in button, aggressive/defensive toggle, last-target indicator, range overlays (green valid / red invalid), HP bars.
+**Planning phase**: action queue, skill palette, `allocated / max` points, floating points, selected-action detail panel, undo/clear queue, lock-in button, aggressive/defensive toggle, last-target indicator, range overlays (green valid / red invalid), HP bars. Walk on an empty tile queues `GO_TO_TILE`; Walk on an enemy queues `APPROACH_TARGET`; the estimated path is shown dimly because live resolution may re-path.
 
 **Resolution phase**: phase label (Planning → Resolving), combat log, optional damage floaters.
 
@@ -236,7 +236,7 @@ RESOLVE (global clock 0..T):
   for each event group at time t:
     apply active blocks to incoming damage events
     resolve simultaneous damage groups
-    apply movement ticks / teleport at windup end
+    apply movement intent ticks (live BFS) / teleport at windup end
     check interrupts on active windups
     on range fail: float → walk substitute → block substitute
     on interrupt: cancel/partial + refund duration → floating (floor)
@@ -267,6 +267,12 @@ CombatantState
   default_mode            # AGGRESSIVE | DEFENSIVE
   floating_points         # int; floor on refund; expires end of turn
   last_target_id
+
+QueuedCombatAction
+  movement_intent           # GO_TO_TILE | APPROACH_TARGET | RETREAT_FROM_TARGET
+  movement_point_budget     # committed tile budget; determines cost/timeline ticks
+  target_grid_position / target_combatant_id
+  movement_path             # provisional planning preview only
 
 PlayerProfile mirrors the combat stat block above plus narrative fields
   (karma, escort_disciple_affection stub, display_name, player_name).

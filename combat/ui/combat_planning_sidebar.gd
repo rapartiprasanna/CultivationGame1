@@ -107,7 +107,12 @@ func refresh_from_player(player: CombatantState, selected_action: CombatAction =
 		if queued.action != null:
 			label = "%d. %s (%d pts)" % [index + 1, queued.action.display_name, queued.get_point_cost()]
 			if queued.action.is_movement() and not queued.movement_path.is_empty():
-				label += " → %s" % str(queued.movement_path.back())
+				if queued.movement_intent == CombatEnums.MovementIntent.APPROACH_TARGET:
+					label += " ~ approach %s" % queued.target_combatant_id
+				elif queued.movement_intent == CombatEnums.MovementIntent.RETREAT_FROM_TARGET:
+					label += " ~ retreat from %s" % queued.target_combatant_id
+				else:
+					label += " ~→ %s" % str(queued.target_grid_position)
 			elif queued.action.is_teleport():
 				label += " → %s" % str(queued.target_grid_position)
 			elif queued.action.technique_type == CombatEnums.TechniqueType.RANGED_LINE:

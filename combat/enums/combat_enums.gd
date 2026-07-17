@@ -25,6 +25,13 @@ enum DefaultMode {
 }
 
 
+enum MovementIntent {
+	GO_TO_TILE,
+	APPROACH_TARGET,
+	RETREAT_FROM_TARGET,
+}
+
+
 enum FriendlyFirePolicy {
 	MINIMIZE,
 	IGNORE,

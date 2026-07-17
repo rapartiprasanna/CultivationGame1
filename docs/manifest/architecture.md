@@ -64,6 +64,8 @@ Configured in `project.godot` / Project Settings → Display → Window:
 
 HUD scenes use full-rect Control anchors (no `Camera2D`). Combat sidebar: scrollable body + Lock In / Retreat pinned so short windows don’t clip actions.
 
+**Local test runner (current Mac):** Godot is not on `PATH`; use `/Users/prasannaraparti/Downloads/Godot.app/Contents/MacOS/Godot` for editor/headless commands. This path is machine-specific.
+
 ---
 
 ## Directory Structure (CultivationGame1)
@@ -215,7 +217,8 @@ combat/
 | `CombatDialogueOverlay` | CanvasLayer dim + embedded `DialogueTextboxView` | ✅ C3 |
 | `CombatPlaybackStep` | Structured visual beat recorded during instant resolve | ✅ C5 |
 | `CombatResolutionPlayback` | Replays steps: Walk/Blink tweens, block/interrupt flashes, log highlight; pause API for interludes | ✅ C5 |
-| Movement collision | Soft-block Walk: wait/retry while tile occupied; unfinished tiles → float | ✅ |
+| Movement intents | `GO_TO_TILE` / `APPROACH_TARGET` / `RETREAT_FROM_TARGET`; committed tile budget with provisional preview path | ✅ C5b.3 |
+| Movement collision | Tick-by-tick BFS around live occupancy; simultaneous swaps/chains legal, duplicate claims wait; unused budget → float | ✅ C5b.3 |
 | Sustained beam | Duration ticks pulse damage for anyone on the line | ✅ |
 | Resolution playback | C5: tweened Walk/Blink, block/interrupt flashes, highlighted log replay | ✅ Minimal |
 | NPC beam + FF policy | Policy fields on combatants; AI still Walk/Punch only | 🟡 Partial |
@@ -326,6 +329,7 @@ All overlays extend `PanelContainer`, share:
 - **Combat interludes + bandit tutorial + intro plumbing/content:** ✅ C3 / C3b (art still color stubs; optional escort portraits later).
 - **Calendar / Chronicle UI wiring:** ✅ C4 — `RunCalendarState`, `MasterChronicle`, `PlaceCatalog`, `ActivityResolver`, `ChronicleCalendarPanel` all built; see Calendar / Chronicle Architecture above.
 - **Minimal combat resolution playback:** ✅ C5 — `CombatPlaybackStep` recorded by `CombatResolutionEngine`; `CombatResolutionPlayback` tweens markers / flashes blocks & interrupts / highlights log lines; `resolution_finished` deferred until replay ends (C3 interludes unchanged).
+- **Combat economy + movement intents:** ✅ C5b.1–C5b.3 — repriced major techniques; NPCs stop at melee adjacency; committed movement budgets resolve through live BFS intents with swaps/chains and floating refunds preserved.
 - **Shop + inventory:** Overlay is a stub; item resources / buy flow / save payload not built (Phase C step C6).
 - **Hub omnidirectional map scroll:** Phase D.
 - **Qi cost / mastery / cooldown:** Spec only.
