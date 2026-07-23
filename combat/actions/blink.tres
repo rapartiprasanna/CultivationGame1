@@ -12,3 +12,5 @@ technique_type = 4
 stability = 2
 interrupt_value = 2
 range_tiles = 5
+vfx_color = Color(0.65, 0.82, 1, 1)
+vfx_scale = 1.1

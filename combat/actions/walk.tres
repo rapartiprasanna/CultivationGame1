@@ -1,15 +1,16 @@
-[gd_resource type="Resource" script_class="CombatAction" load_steps=2 format=3]
+[gd_resource type="Resource" script_class="CombatAction" format=3 uid="uid://dxky380iaeaid"]
 
-[ext_resource type="Script" path="res://combat/data/combat_action.gd" id="1"]
+[ext_resource type="Script" uid="uid://byfv3jgs86mqb" path="res://combat/data/combat_action.gd" id="1"]
 
 [resource]
 script = ExtResource("1")
 id = "walk"
 display_name = "Walk"
 description = "Commit movement points toward a tile or target; live-repaths each tick."
-windup_points = 0
 duration_points = 1
 technique_type = 3
 default_behavior = 1
 technique_power = 0.0
 stability = 1
+vfx_color = Color(0.35, 0.75, 0.95, 1)
+vfx_scale = 0.8

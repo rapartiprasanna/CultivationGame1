@@ -8,8 +8,11 @@ enum TargetingMode {
 }
 
 const DIALOGUE_OVERLAY_SCENE: PackedScene = preload("res://combat/ui/combat_dialogue_overlay.tscn")
+const COMBAT_VFX_LAYER_SCENE: PackedScene = preload("res://combat/vfx/combat_vfx_layer.tscn")
+const CombatVfxLayerScript = preload("res://combat/vfx/combat_vfx_layer.gd")
 
 @onready var turn_manager: CombatTurnManager = $TurnManager
+@onready var hud: Control = $CanvasLayer/HUD
 @onready var grid_view: CombatGridView = %CombatGridView
 @onready var sidebar: CombatPlanningSidebar = %CombatPlanningSidebar
 @onready var log_list: ItemList = %CombatLogList
@@ -23,8 +26,10 @@ var _last_log_count: int = 0
 var _interlude_controller: CombatInterludeController
 var _dialogue_overlay: CombatDialogueOverlay
 var _resolution_playback: CombatResolutionPlayback
+var _vfx_layer: CombatVfxLayerScript
 var _encounter_id: String = ""
 var _highlighted_log_index: int = -1
+var _shake_tween: Tween
 
 
 func _ready() -> void:
@@ -49,12 +54,30 @@ func _setup_encounter() -> void:
 
 
 func _setup_playback() -> void:
+	_vfx_layer = COMBAT_VFX_LAYER_SCENE.instantiate() as CombatVfxLayerScript
+	grid_view.add_child(_vfx_layer)
+	_vfx_layer.shake_requested.connect(_on_vfx_shake_requested)
 	_resolution_playback = CombatResolutionPlayback.new()
 	_resolution_playback.name = "ResolutionPlayback"
 	add_child(_resolution_playback)
-	_resolution_playback.setup(grid_view)
+	_resolution_playback.setup(grid_view, _vfx_layer)
 	_resolution_playback.log_line_requested.connect(_on_playback_log_line)
 	_resolution_playback.playback_finished.connect(_on_playback_finished)
+
+
+func _on_vfx_shake_requested(duration_seconds: float, magnitude_pixels: float) -> void:
+	if _shake_tween != null and _shake_tween.is_valid():
+		_shake_tween.kill()
+	hud.position = Vector2.ZERO
+	_shake_tween = create_tween()
+	var beat := duration_seconds / 4.0
+	for offset in [
+		Vector2(magnitude_pixels, -magnitude_pixels),
+		Vector2(-magnitude_pixels, magnitude_pixels * 0.5),
+		Vector2(magnitude_pixels * 0.5, magnitude_pixels),
+	]:
+		_shake_tween.tween_property(hud, "position", offset, beat)
+	_shake_tween.tween_property(hud, "position", Vector2.ZERO, beat)
 
 
 func _setup_interludes() -> void:

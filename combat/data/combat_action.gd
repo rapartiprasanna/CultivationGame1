@@ -27,6 +27,9 @@ extends Resource
 @export var cooldown_turns: int = 0
 
 @export var friendly_fire_policy: CombatEnums.FriendlyFirePolicy = CombatEnums.FriendlyFirePolicy.MINIMIZE
+## Presentation-only parameters consumed by the procedural combat VFX layer.
+@export var vfx_color: Color = Color.WHITE
+@export_range(0.25, 3.0, 0.05) var vfx_scale: float = 1.0
 
 
 func get_total_point_cost() -> int:

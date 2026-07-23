@@ -22,6 +22,7 @@ var _active_blocks: Dictionary = {}
 var _active_windows: Dictionary = {}
 ## queued-action instance id → successful steps taken for that movement intent.
 var _walk_path_cursor: Dictionary = {}
+var _current_timestamp_seconds: float = -1.0
 
 
 func resolve(
@@ -37,33 +38,54 @@ func resolve(
 	_active_blocks.clear()
 	_active_windows.clear()
 	_walk_path_cursor.clear()
+	_current_timestamp_seconds = -1.0
 	playback_steps.clear()
 
 	var last_timestamp := -1.0
 	for event in timeline.events:
 		if not is_equal_approx(event.timestamp_seconds, last_timestamp):
+			_current_timestamp_seconds = event.timestamp_seconds
 			_process_timestamp_group(timeline.get_events_at(event.timestamp_seconds))
 			last_timestamp = event.timestamp_seconds
 
 
 func _emit_log(message: String) -> void:
-	playback_steps.append(CombatPlaybackStep.make_log(message))
+	playback_steps.append(CombatPlaybackStep.make_log(message, _current_timestamp_seconds))
 	log_message.emit(message)
 
 
 func _emit_move(combatant: CombatantState, tile: Vector2i, message: String) -> void:
-	playback_steps.append(CombatPlaybackStep.make_move(combatant.combatant_id, tile, message))
+	playback_steps.append(
+		CombatPlaybackStep.make_move(
+			combatant.combatant_id,
+			tile,
+			message,
+			_current_timestamp_seconds
+		)
+	)
 	log_message.emit(message)
 
 
 func _emit_blink(combatant: CombatantState, tile: Vector2i, message: String) -> void:
-	playback_steps.append(CombatPlaybackStep.make_blink(combatant.combatant_id, tile, message))
+	playback_steps.append(
+		CombatPlaybackStep.make_blink(
+			combatant.combatant_id,
+			tile,
+			message,
+			_current_timestamp_seconds
+		)
+	)
 	log_message.emit(message)
 
 
 func _emit_block_flash(combatant: CombatantState, message: String) -> void:
 	playback_steps.append(
-		CombatPlaybackStep.make_block_flash(combatant.combatant_id, combatant.grid_position, message)
+		CombatPlaybackStep.make_block_flash(
+			combatant.combatant_id,
+			combatant.grid_position,
+			message,
+			_current_timestamp_seconds
+		)
 	)
 	log_message.emit(message)
 
@@ -73,10 +95,95 @@ func _emit_interrupt_flash(combatant: CombatantState, message: String) -> void:
 		CombatPlaybackStep.make_interrupt_flash(
 			combatant.combatant_id,
 			combatant.grid_position,
-			message
+			message,
+			_current_timestamp_seconds
 		)
 	)
 	log_message.emit(message)
+
+
+func _emit_attack_swing(
+	attacker: CombatantState,
+	target: CombatantState,
+	action: CombatAction
+) -> void:
+	playback_steps.append(
+		CombatPlaybackStep.make_attack_swing(
+			attacker.combatant_id,
+			target.combatant_id,
+			attacker.grid_position,
+			target.grid_position,
+			action,
+			_current_timestamp_seconds
+		)
+	)
+
+
+func _emit_hit_impact(
+	target: CombatantState,
+	action: CombatAction,
+	damage: int,
+	damage_channel: CombatEnums.DamageStatChannel,
+	message: String
+) -> void:
+	playback_steps.append(
+		CombatPlaybackStep.make_hit_impact(
+			target.combatant_id,
+			target.grid_position,
+			damage,
+			damage_channel,
+			action,
+			message,
+			_current_timestamp_seconds
+		)
+	)
+	log_message.emit(message)
+
+
+func _emit_beam_line(
+	attacker: CombatantState,
+	end_tile: Vector2i,
+	action: CombatAction
+) -> void:
+	playback_steps.append(
+		CombatPlaybackStep.make_beam_line(
+			attacker.combatant_id,
+			attacker.grid_position,
+			end_tile,
+			action,
+			_current_timestamp_seconds
+		)
+	)
+
+
+func _emit_miss_whiff(
+	attacker: CombatantState,
+	target_tile: Vector2i,
+	action: CombatAction,
+	message: String
+) -> void:
+	playback_steps.append(
+		CombatPlaybackStep.make_miss_whiff(
+			attacker.combatant_id,
+			attacker.grid_position,
+			target_tile,
+			action,
+			message,
+			_current_timestamp_seconds
+		)
+	)
+	log_message.emit(message)
+
+
+func _emit_block_visual(combatant: CombatantState) -> void:
+	playback_steps.append(
+		CombatPlaybackStep.make_block_flash(
+			combatant.combatant_id,
+			combatant.grid_position,
+			"",
+			_current_timestamp_seconds
+		)
+	)
 
 
 func _process_timestamp_group(group: Array[CombatTimelineEvent]) -> void:
@@ -188,13 +295,25 @@ func _prepare_melee_job(
 ) -> void:
 	var target := _find_target_for_action(attacker, queued_action)
 	if target == null:
-		_emit_log("%s's melee attack finds no target." % attacker.display_name)
+		_emit_miss_whiff(
+			attacker,
+			attacker.grid_position + Vector2i.RIGHT,
+			queued_action.action,
+			"%s swings through empty air — no target." % attacker.display_name
+		)
 		_apply_out_of_range_substitution(attacker, queued_action, null)
 		return
 
 	if not GridUtils.is_melee_adjacent(attacker.grid_position, target.grid_position):
 		_try_close_with_floating(attacker, target)
 		if not GridUtils.is_melee_adjacent(attacker.grid_position, target.grid_position):
+			_emit_miss_whiff(
+				attacker,
+				target.grid_position,
+				queued_action.action,
+				"%s swings through empty air — %s has moved."
+				% [attacker.display_name, target.display_name]
+			)
 			_apply_out_of_range_substitution(attacker, queued_action, target)
 			return
 
@@ -218,6 +337,12 @@ func _prepare_beam_jobs(
 		queued_action.beam_direction,
 		queued_action.action.beam_length_tiles
 	)
+	var beam_end := attacker.grid_position + (
+		queued_action.beam_direction * queued_action.action.beam_length_tiles
+	)
+	beam_end.x = clampi(beam_end.x, 0, _grid_size.x - 1)
+	beam_end.y = clampi(beam_end.y, 0, _grid_size.y - 1)
+	_emit_beam_line(attacker, beam_end, queued_action.action)
 	var hit_any := false
 
 	for combatant in _combatants:
@@ -237,7 +362,7 @@ func _prepare_beam_jobs(
 		})
 
 	if not hit_any:
-		_emit_log("%s's beam finds no one on the line." % attacker.display_name)
+		_emit_log("%s's beam burns through empty space." % attacker.display_name)
 
 
 func _resolve_simultaneous_damage(jobs: Array[Dictionary]) -> void:
@@ -255,6 +380,9 @@ func _resolve_simultaneous_damage(jobs: Array[Dictionary]) -> void:
 			"attack_points",
 			maxi(1, queued_action.action.windup_points)
 		))
+		var damage_channel := DamageCalculator.channel_for_technique(
+			queued_action.action.technique_type
+		)
 		var damage := DamageCalculator.calculate_final_damage(
 			attack_points,
 			queued_action.action.technique_power,
@@ -262,21 +390,26 @@ func _resolve_simultaneous_damage(jobs: Array[Dictionary]) -> void:
 			target,
 			block_factor,
 			queued_action.action.penetration,
-			DamageCalculator.channel_for_technique(queued_action.action.technique_type)
+			damage_channel
 		)
 		results.append({
 			"attacker": attacker,
 			"target": target,
 			"queued_action": queued_action,
 			"damage": damage,
+			"damage_channel": damage_channel,
 			"blocked": block_factor > 0.0,
 			"is_beam": job.get("is_beam", false),
 		})
+		if not bool(job.get("is_beam", false)):
+			_emit_attack_swing(attacker, target, queued_action.action)
 
 	for result in results:
 		var attacker: CombatantState = result["attacker"]
 		var target: CombatantState = result["target"]
+		var queued_action: QueuedCombatAction = result["queued_action"]
 		var damage: int = result["damage"]
+		var damage_channel: CombatEnums.DamageStatChannel = result["damage_channel"]
 		target.apply_damage(damage)
 		attacker.last_target_id = target.combatant_id
 
@@ -292,12 +425,17 @@ func _resolve_simultaneous_damage(jobs: Array[Dictionary]) -> void:
 				"%s hits %s for %d damage%s."
 				% [attacker.display_name, target.display_name, damage, blocked_note]
 			)
+		_emit_hit_impact(
+			target,
+			queued_action.action,
+			damage,
+			damage_channel,
+			hit_message
+		)
 		if result["blocked"]:
-			_emit_block_flash(target, hit_message)
-		else:
-			_emit_log(hit_message)
+			_emit_block_visual(target)
 
-		_try_interrupt(attacker, target, result["queued_action"])
+		_try_interrupt(attacker, target, queued_action)
 
 
 func _try_interrupt(

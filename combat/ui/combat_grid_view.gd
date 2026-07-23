@@ -149,6 +149,33 @@ func tween_unit_to_tile(combatant_id: String, tile: Vector2i, duration: float) -
 	return tween.finished
 
 
+func tween_unit_along_path(
+	combatant_id: String,
+	path: Array[Vector2i],
+	seconds_per_tile: float,
+	step_callbacks: Array[Callable] = [],
+	start_delay_seconds: float = 0.0
+) -> Signal:
+	var marker: Control = _unit_markers.get(combatant_id) as Control
+	if marker == null or not is_instance_valid(marker) or path.is_empty():
+		return get_tree().create_timer(0.0).timeout
+	var tween := create_tween()
+	tween.set_ease(Tween.EASE_IN_OUT)
+	tween.set_trans(Tween.TRANS_LINEAR)
+	if start_delay_seconds > 0.0:
+		tween.tween_interval(start_delay_seconds)
+	for index in path.size():
+		if index < step_callbacks.size() and step_callbacks[index].is_valid():
+			tween.tween_callback(step_callbacks[index])
+		tween.tween_property(
+			marker,
+			"position",
+			_tile_to_pixel(path[index]),
+			seconds_per_tile
+		)
+	return tween.finished
+
+
 func flash_tile(tile: Vector2i, color: Color, duration: float) -> Signal:
 	if not _tile_panels.has(tile):
 		return get_tree().create_timer(0.0).timeout

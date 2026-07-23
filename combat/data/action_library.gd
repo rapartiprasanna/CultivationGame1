@@ -19,6 +19,8 @@ static func create_walk() -> CombatAction:
 	action.default_behavior = CombatEnums.DefaultBehavior.CHASE
 	action.technique_power = 0.0
 	action.stability = 1
+	action.vfx_color = Color(0.35, 0.75, 0.95, 1.0)
+	action.vfx_scale = 0.8
 	return action
 
 
@@ -34,6 +36,8 @@ static func create_punch() -> CombatAction:
 	action.stability = 1
 	action.interrupt_value = 0
 	action.range_tiles = 1
+	action.vfx_color = Color(1.0, 0.52, 0.22, 1.0)
+	action.vfx_scale = 0.95
 	return action
 
 
@@ -49,6 +53,8 @@ static func create_block() -> CombatAction:
 	action.technique_power = 0.0
 	action.stability = 3
 	action.block_skill_factor = 0.45
+	action.vfx_color = Color(0.35, 0.62, 1.0, 1.0)
+	action.vfx_scale = 1.0
 	return action
 
 
@@ -66,6 +72,8 @@ static func create_beam() -> CombatAction:
 	action.penetration = 0.35
 	action.range_tiles = 4
 	action.beam_length_tiles = 4
+	action.vfx_color = Color(0.35, 0.9, 1.0, 1.0)
+	action.vfx_scale = 1.2
 	return action
 
 
@@ -81,6 +89,8 @@ static func create_blink() -> CombatAction:
 	action.stability = 2
 	action.interrupt_value = 2
 	action.range_tiles = 5
+	action.vfx_color = Color(0.65, 0.82, 1.0, 1.0)
+	action.vfx_scale = 1.1
 	return action
 
 
