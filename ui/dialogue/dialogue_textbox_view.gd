@@ -1,15 +1,19 @@
 class_name DialogueTextboxView
 extends Control
 
-## Reusable dialogue textbox. Binds to a DialoguePlaybackController instance.
+## Reusable dialogue presentation surface (C2b hierarchy).
+## Binds to a DialoguePlaybackController; no story text hardcoded here.
 
 @export var backlog_enabled: bool = true
+@export var show_save_button: bool = true
 
-@onready var portrait_texture: TextureRect = %PortraitTexture
-@onready var portrait_color: ColorRect = %PortraitColor
+@onready var left_portrait: TextureRect = %LeftPortrait
+@onready var center_portrait: TextureRect = %CenterPortrait
+@onready var center_portrait_color: ColorRect = %CenterPortraitColor
+@onready var right_portrait: TextureRect = %RightPortrait
 @onready var expression_label: Label = %ExpressionLabel
-@onready var speaker_label: Label = %SpeakerLabel
-@onready var dialogue_body: RichTextLabel = %DialogueBody
+@onready var speaker_label: Label = %SpeakerNameLabel
+@onready var dialogue_body: RichTextLabel = %DialogueRichTextLabel
 @onready var continue_hint: Label = %ContinueHint
 @onready var choice_container: VBoxContainer = %ChoiceContainer
 @onready var name_input_row: HBoxContainer = %NameInputRow
@@ -17,8 +21,11 @@ extends Control
 @onready var name_confirm_button: Button = %NameConfirmButton
 @onready var backlog_panel: PanelContainer = %BacklogPanel
 @onready var backlog_list: RichTextLabel = %BacklogList
-@onready var textbox_panel: PanelContainer = $TextboxPanel
-@onready var portrait_area: Control = $PortraitArea
+@onready var invisible_advance_button: TextureButton = %InvisibleAdvanceButton
+@onready var log_button: Button = %LogButton
+@onready var save_button: Button = %SaveButton
+@onready var auto_button: Button = %AutoButton
+@onready var skip_button: Button = %SkipButton
 
 var _controller: DialoguePlaybackController
 
@@ -27,9 +34,9 @@ func _ready() -> void:
 	backlog_panel.visible = false
 	_clear_choices()
 	_hide_name_input()
-	textbox_panel.gui_input.connect(_on_advance_surface_gui_input)
-	portrait_area.gui_input.connect(_on_advance_surface_gui_input)
-	portrait_area.mouse_filter = Control.MOUSE_FILTER_STOP
+	_apply_chrome_visibility()
+	left_portrait.visible = false
+	right_portrait.visible = false
 	name_confirm_button.pressed.connect(_on_name_confirm_pressed)
 	name_line_edit.text_submitted.connect(_on_name_text_submitted)
 
@@ -56,8 +63,14 @@ func bind_controller(controller: DialoguePlaybackController) -> void:
 
 func set_backlog_enabled(enabled: bool) -> void:
 	backlog_enabled = enabled
+	_apply_chrome_visibility()
 	if not enabled:
 		backlog_panel.visible = false
+
+
+func set_show_save_button(enabled: bool) -> void:
+	show_save_button = enabled
+	_apply_chrome_visibility()
 
 
 func toggle_backlog() -> void:
@@ -80,10 +93,18 @@ func show_error_state(title_text: String, body_text: String, hint_text: String) 
 	_clear_choices()
 	_hide_name_input()
 	expression_label.text = ""
-	portrait_texture.texture = null
-	portrait_texture.visible = false
-	portrait_color.visible = true
-	portrait_color.color = Color(0.25, 0.25, 0.30, 1.0)
+	center_portrait.texture = null
+	center_portrait.visible = false
+	center_portrait_color.visible = true
+	center_portrait_color.color = Color(0.25, 0.25, 0.30, 1.0)
+
+
+func _apply_chrome_visibility() -> void:
+	if log_button != null:
+		log_button.visible = backlog_enabled
+	if save_button != null:
+		save_button.visible = show_save_button
+	# Auto / Skip remain visible stubs (disabled in the scene).
 
 
 func _disconnect_controller(controller: DialoguePlaybackController) -> void:
@@ -127,10 +148,12 @@ func _on_name_input_requested() -> void:
 
 func _on_choices_shown(choices: Array[DialogueChoice]) -> void:
 	_clear_choices()
+	choice_container.visible = true
 	for choice in choices:
 		var button := Button.new()
 		button.text = choice.text
 		button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		button.focus_mode = Control.FOCUS_ALL
 		button.pressed.connect(_on_choice_pressed.bind(choice))
 		choice_container.add_child(button)
 
@@ -168,14 +191,21 @@ func _hide_name_input() -> void:
 func _clear_choices() -> void:
 	for child in choice_container.get_children():
 		child.queue_free()
+	choice_container.visible = false
 
 
-func _on_advance_surface_gui_input(event: InputEvent) -> void:
+func _on_invisible_advance_pressed() -> void:
+	_request_advance_from_input()
+
+
+func _on_log_button_pressed() -> void:
+	toggle_backlog()
+
+
+func _request_advance_from_input() -> void:
 	if backlog_panel.visible:
 		return
 	if name_input_row.visible:
-		return
-	if not (event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT):
 		return
 	if _controller == null:
 		return
@@ -193,39 +223,42 @@ func _unhandled_input(event: InputEvent) -> void:
 	if _controller == null or _controller.is_finished():
 		return
 	if event.is_action_pressed("ui_accept") or event.is_action_pressed("ui_select"):
-		_controller.request_advance()
+		_request_advance_from_input()
 		get_viewport().set_input_as_handled()
 
 
 func _apply_portrait(speaker_name: String, expression_key: String) -> void:
 	expression_label.text = expression_key.capitalize()
+	left_portrait.visible = false
+	right_portrait.visible = false
+
 	var texture: Texture2D = PortraitCatalog.get_portrait(speaker_name, expression_key)
 	if texture != null:
-		portrait_texture.texture = texture
-		portrait_texture.visible = true
-		portrait_color.visible = false
+		center_portrait.texture = texture
+		center_portrait.visible = true
+		center_portrait_color.visible = false
 		return
 
-	portrait_texture.texture = null
-	portrait_texture.visible = false
-	portrait_color.visible = true
+	center_portrait.texture = null
+	center_portrait.visible = false
+	center_portrait_color.visible = true
 	match speaker_name:
 		"Instructor":
-			portrait_color.color = Color(0.22, 0.36, 0.42, 1.0)
+			center_portrait_color.color = Color(0.22, 0.36, 0.42, 1.0)
 		"Sect Elder":
-			portrait_color.color = Color(0.36, 0.28, 0.18, 1.0)
+			center_portrait_color.color = Color(0.36, 0.28, 0.18, 1.0)
 		"Senior Escort":
-			portrait_color.color = Color(0.32, 0.24, 0.20, 1.0)
+			center_portrait_color.color = Color(0.32, 0.24, 0.20, 1.0)
 		"Junior Disciple":
-			portrait_color.color = Color(0.28, 0.34, 0.40, 1.0)
+			center_portrait_color.color = Color(0.28, 0.34, 0.40, 1.0)
 		_:
-			portrait_color.color = Color(0.25, 0.25, 0.30, 1.0)
+			center_portrait_color.color = Color(0.25, 0.25, 0.30, 1.0)
 
 	match expression_key:
 		"stern":
-			portrait_color.color = portrait_color.color.darkened(0.15)
+			center_portrait_color.color = center_portrait_color.color.darkened(0.15)
 		"wise":
-			portrait_color.color = portrait_color.color.lightened(0.12)
+			center_portrait_color.color = center_portrait_color.color.lightened(0.12)
 		_:
 			pass
 

@@ -1,7 +1,8 @@
 extends Control
 
-## Full-screen dialogue host. Instantiates playback + textbox view;
-## routes playback_finished to GameStateManager.finish_dialogue().
+## Full-screen dialogue host (C2b). Thin view: feeds active script from
+## GameStateManager and finishes on playback_finished. Presentation tree
+## follows docs/manifest/dialogue_ui_hierarchy.md.
 
 @onready var title_label: Label = %TitleLabel
 @onready var textbox_view: DialogueTextboxView = %DialogueTextboxView
@@ -11,6 +12,7 @@ var _load_failed: bool = false
 
 
 func _ready() -> void:
+	textbox_view.set_show_save_button(true)
 	_controller = DialoguePlaybackController.new()
 	textbox_view.bind_controller(_controller)
 	_controller.playback_finished.connect(_on_playback_finished)
@@ -36,10 +38,6 @@ func _on_playback_finished(_script_id: String) -> void:
 		GameStateManager.return_to_hub()
 		return
 	GameStateManager.finish_dialogue()
-
-
-func _on_backlog_button_pressed() -> void:
-	textbox_view.toggle_backlog()
 
 
 func _on_leave_button_pressed() -> void:

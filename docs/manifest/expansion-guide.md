@@ -2,7 +2,7 @@
 
 Practical recipes for growing the demo. Content is authored in **GDScript catalogs** in this repo, not in separate story JSON.
 
-**Paths below are under the Godot project root** unless noted. Design intent lives in `docs/manifest/` (`system-prompt.md`, `architecture.md`, `implementation-plan.md`).
+**Paths below are under the Godot project root** unless noted. Design intent lives in `docs/manifest/` (`system-prompt.md`, `architecture.md`, `implementation-plan.md`, `dialogue_ui_hierarchy.md`).
 
 > **Update this guide when unfinished systems land.** Sections marked *Not built yet* describe stubs or missing APIs. After those features ship, replace those notes with real authoring steps.
 
@@ -21,6 +21,15 @@ Practical recipes for growing the demo. Content is authored in **GDScript catalo
 | Scene routing | Almost always via consequences / hub types — not by calling `change_scene_to_file` yourself |
 
 **Rule:** never call `SceneTree.change_scene_to_file` from dialogue/combat finish handlers. Always go through `GameStateManager.navigate_to` (deferred).
+
+### Dialogue UI shell
+
+Canonical node tree: [`dialogue_ui_hierarchy.md`](dialogue_ui_hierarchy.md). Do **not** invent alternate textbox layouts — extend that hierarchy.
+
+- Story text / choices belong in `DialogueCatalog` (and related resources), never hardcoded in view scripts.
+- L/C/R portrait slots exist for future multi-speaker staging; **demo drives Center only** until Phase D adds a slot field on `DialogueLine`.
+- QuickMenu Auto / Skip / Save are intentional **stubs** after C2b (Log/History is the only wired utility). Do not reimplement those features in one-off scene scripts.
+- Combat interludes reuse the shared textbox/portrait/choice surface via `CombatDialogueOverlay`; full-scene-only chrome (background art, Leave, Save) stays out of combat.
 
 ---
 
@@ -216,6 +225,7 @@ Do **not** navigate to the dialogue scene (that destroys the arena). Add a `Comb
 2. Mirror changes in `combat/actions/*.tres` if you keep those as editor docs (runtime does **not** load `.tres` today).
 3. Register in `ActionLibrary.get_starter_kit()` / constants if you add a new id.
 4. Key fields: `id`, `windup_points`, `duration_points`, `technique_type`, `technique_power`, `range_tiles`, `block_skill_factor`, etc. (`combat/data/combat_action.gd`).
+5. Set `vfx_color` + `vfx_scale` to reuse the procedural attack / beam / impact effects with technique-specific visual weight; no sprite asset is required.
 
 ### Give the player access in a fight
 
@@ -349,6 +359,7 @@ Replace with real ownership when implemented.
 | Area | Primary files |
 |------|----------------|
 | Dialogue content | `core/data/dialogue_catalog.gd`, `dialogue_line.gd`, `dialogue_choice.gd`, `dialogue_consequence.gd` |
+| Dialogue UI shell (layout only) | `docs/manifest/dialogue_ui_hierarchy.md`, `scenes/dialogue/dialogue_scene.*`, `ui/dialogue/dialogue_textbox_view.*` |
 | Playback (don’t put story here) | `core/dialogue/dialogue_playback_controller.gd`, `ui/dialogue/dialogue_textbox_view.*` |
 | Portraits | `core/data/portrait_catalog.gd`, `assets/art/portraits/` |
 | Hub | `core/data/hub_location_catalog.gd`, `scenes/home_hub/home_hub.gd` |
@@ -367,7 +378,9 @@ Update this document when any of these ship:
 | Feature | Plan step | What to document |
 |---------|-----------|------------------|
 | Calendar / timed story events | C4 | MasterChronicle authoring, day costs, Calendar markers |
-| Combat resolution playback | C5 | Whether interludes pause during tween playback |
+| Combat resolution playback | C5/C5b.5 | ✅ Side-channel replay, pause API, sliding movement, and procedural technique VFX are documented above |
+| Dialogue UI hierarchy shell | C2b | ✅ Tree + thin-view rules in `dialogue_ui_hierarchy.md`; authoring note under Mental model; smoke `tests/dialogue/dialogue_c2b_smoke_test.gd` |
+| Working Auto / Skip / Save-from-dialogue; multi-slot portraits; per-script backgrounds | Phase D (after C2b) | How to enable QuickMenu features; `DialogueLine` portrait slot; background keys |
 | Shop + inventory | C6 | Items, buy flow, Market Path stock |
 | Settings persistence | C7 | — (rarely content-facing) |
 | Technique learning / mastery / qi cost | Phase D | Grant/learn from choices, kit persistence |

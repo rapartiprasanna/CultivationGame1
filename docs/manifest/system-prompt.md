@@ -48,10 +48,12 @@ The application architecture relies on a master State Manager that switches betw
    - Textbox UI for sequential dialogue processing with type-writer text progression.
    - Support for a basic dialogue history/backlog.
    - Branching narrative framework mapping player selections to concrete variable mutations.
-   - **Implementation split (built):** playback logic lives in `DialoguePlaybackController`; reusable UI in `DialogueTextboxView`; full-screen scene is a thin host. Same textbox can embed over combat (interludes).
+   - **Implementation split (built):** playback logic lives in `DialoguePlaybackController` (signal-only; never navigates); reusable presentation surface in `DialogueTextboxView`; full-screen `DialogueScene` is a thin host that feeds `GameStateManager.get_active_dialogue_script()` and calls `finish_dialogue()` on `playback_finished`. Same textbox embeds over combat (interludes).
+   - **UI hierarchy (C2b ✅):** canonical node tree in `docs/manifest/dialogue_ui_hierarchy.md` — `BackgroundView`, L/C/R portraits, `InvisibleAdvanceButton`, `DialogueOverlay` (`CanvasLayer`) with textbox / centered choices / QuickMenu. Thin views only; never hardcode story text arrays in layout scripts — content comes from `DialogueCatalog` / `GameStateManager`.
+   - **BBCode:** dialogue body `RichTextLabel` must use `bbcode_enabled = true` (typewriter still via `visible_characters`).
    - **Player name entry** (intro): a dialogue line type embeds a text input that writes `PlayerProfile.player_name`; all subsequent dialogue text supports `[playerName]` substitution at render time.
    - **Script chaining**: a dialogue consequence may name a next dialogue script, enabling multi-scene sequences (the intro) without returning to the hub.
-   - Character Portrait Controller supporting fast switching between static facial expressions. **Demo note:** partial textures ship via `PortraitCatalog` (Instructor + Elder wise/stern); missing expressions fall back to closest available art or color stub.
+   - Character Portrait Controller supporting fast switching between static facial expressions. **Demo note:** partial textures ship via `PortraitCatalog` (Instructor + Elder wise/stern); missing expressions fall back to closest available art or color stub. C2b scaffolds L/C/R slots; demo drives **Center** only until multi-slot staging lands (Phase D).
 
 4. **Combat Scene (Turn-Based Arena)**
    - Self-contained arena module triggered exclusively by targeted choices or specific events.
@@ -218,7 +220,7 @@ Passive mitigation replaced the old "`0` if not blocking" rule — armor/warding
 
 **Blink targeting**: Highlight cursor tile green; show path from current tile; red for out-of-range; click valid tile to queue destination.
 
-**Presentation note (demo)**: Resolution is **logic-instant** — positions snap and the combat log prints results with no tweened travel or wall-clock playback of the timeline. Timed/visual resolution playback (markers sliding tile-to-tile over the turn clock) is deferred polish, not required for demo correctness.
+**Presentation note (demo)**: Resolution logic remains instant and deterministic, recording visual steps as a side channel. Playback batches consecutive MOVE steps into constant-speed multi-tile slides and animates concurrent movers together; Blink, block, interrupt, and log beats also replay visually. Technique events (`ATTACK_SWING`, `HIT_IMPACT`, `BEAM_LINE`, `MISS_WHIFF`) drive a reusable procedural VFX overlay: tinted/scaled slash arcs, shader-pulsed beam lines, particle impacts, damage floaters, 70 ms hit-stop, and subtle screen shake. Full wall-clock timeline scrubbing remains deferred.
 
 ## 4.11 Resolution Algorithm (Implementation Target)
 ```

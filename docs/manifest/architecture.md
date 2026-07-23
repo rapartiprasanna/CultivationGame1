@@ -100,11 +100,11 @@ core/
 scenes/
   main_menu/
   home_hub/                  # Hotspots route by HubContentType (full-bleed today; map scroll Phase D)
-  dialogue/                  # Thin host → DialogueTextboxView + PlaybackController
+  dialogue/                  # Thin host → hierarchy shell + PlaybackController (C2b → dialogue_ui_hierarchy.md)
 
 ui/
   dialogue/
-    dialogue_textbox_view.tscn / .gd   # Reusable textbox (embeddable in combat overlays)
+    dialogue_textbox_view.tscn / .gd   # Reusable VN surface (textbox / portraits / choices / backlog); embeddable in combat
   overlays/
     settings_overlay.tscn
     shop_overlay.tscn
@@ -173,6 +173,8 @@ combat/
 
 ## Dialogue Architecture
 
+**Canonical scene tree:** [`dialogue_ui_hierarchy.md`](dialogue_ui_hierarchy.md) — full-rect host, `BackgroundView`, L/C/R `PortraitContainer`, `InvisibleAdvanceButton`, `DialogueOverlay` (`CanvasLayer`) with textbox / centered choices / QuickMenu. Views are thin presentation only; story content lives in catalogs + `GameStateManager`.
+
 | Piece | Role | Status |
 |-------|------|--------|
 | `DialogueScript` | Ordered/branching lines keyed by `line_id` | ✅ |
@@ -182,9 +184,15 @@ combat/
 | `DialogueCatalog` | Maps trigger ID → script (hub + intro + tutorial interludes) | ✅ |
 | `ConsequenceEngine` | Mutates `PlayerProfile` + progression flags; queues combat/dialogue/menu | ✅ |
 | `DialoguePlaybackController` | Script cursor, typewriter, choices, `[playerName]`, name input; signal-only | ✅ C2/C3 |
-| `DialogueTextboxView` | Reusable textbox UI; portrait / backlog / name `LineEdit`; binds to controller | ✅ C2/C3 |
-| Dialogue scene | Thin host: feeds active script, finishes on `playback_finished` | ✅ C2 |
+| `DialogueTextboxView` | Reusable presentation surface (textbox + portraits + choices + backlog); binds to controller; embeddable in combat | ✅ C2/C3; ✅ C2b hierarchy |
+| Dialogue scene | Thin host: feeds active script, finishes on `playback_finished`; owns full-scene Background / Leave / QuickMenu Save | ✅ C2; ✅ C2b shell |
 | `PortraitCatalog` | Maps speaker + expression → texture; Instructor one art; Elder wise/stern | ✅ |
+
+**Embed model:** full-screen `DialogueScene` builds the hierarchy around the shared view. `CombatDialogueOverlay` (already a `CanvasLayer`) embeds the shared textbox / portrait / choice surface only — omit full-scene-only chrome (`BackgroundView`, Leave, QuickMenu Save) or no-op them there.
+
+**C2b (done):** restructured nodes to match the hierarchy blueprint; BBCode on; `InvisibleAdvanceButton` + choice input blocking; History → QuickMenu Log; Auto / Skip / Save **stubs**; demo drives **CenterPortrait** only (L/R slots present, unused). Full-scene `BackgroundView` uses `sect_mountain.png`. Combat overlay hides Save + Log.
+
+**Still deferred (Phase D after C2b scaffold):** working Auto / Skip; Save-from-dialogue; multi-slot speaker staging (`DialogueLine` portrait slot); per-script background keys.
 
 **Demo scripts:** hub `training_grounds_intro` / `elder_audience`; intro spine + bandit tutorial interludes (C3b).
 
@@ -215,12 +223,13 @@ combat/
 | `CombatInterludeTrigger` | Checkpoint + dialogue id + tutorial gating fields | ✅ C3 |
 | `CombatInterludeController` | Checkpoint pauses → overlay dialogue → resume / end | ✅ C3 |
 | `CombatDialogueOverlay` | CanvasLayer dim + embedded `DialogueTextboxView` | ✅ C3 |
-| `CombatPlaybackStep` | Structured visual beat recorded during instant resolve | ✅ C5 |
-| `CombatResolutionPlayback` | Replays steps: Walk/Blink tweens, block/interrupt flashes, log highlight; pause API for interludes | ✅ C5 |
+| `CombatPlaybackStep` | Structured visual beat recorded during instant resolve, including attack / impact / beam / miss metadata | ✅ C5/C5b.5 |
+| `CombatResolutionPlayback` | Replays batched Walk paths, concurrent movers, Blink, procedural technique VFX, flashes, damage floaters, and log highlights; pause API for interludes | ✅ C5/C5b.5 |
+| `CombatVfxLayer` | Asset-free overlay above the grid: slash arcs, shader beam lines, particle impacts, floaters, hit-stop + shake signal | ✅ C5b.5 |
 | Movement intents | `GO_TO_TILE` / `APPROACH_TARGET` / `RETREAT_FROM_TARGET`; committed tile budget with provisional preview path | ✅ C5b.3 |
 | Movement collision | Tick-by-tick BFS around live occupancy; simultaneous swaps/chains legal, duplicate claims wait; unused budget → float | ✅ C5b.3 |
 | Sustained beam | Duration ticks pulse damage for anyone on the line | ✅ |
-| Resolution playback | C5: tweened Walk/Blink, block/interrupt flashes, highlighted log replay | ✅ Minimal |
+| Resolution playback | C5/C5b.4: sliding multi-tile Walk paths with concurrent movers; Blink, block/interrupt flashes, highlighted logs | ✅ |
 | NPC beam + FF policy | Policy fields on combatants; AI still Walk/Punch only | 🟡 Partial |
 
 ---
@@ -326,10 +335,11 @@ All overlays extend `PanelContainer`, share:
 
 - **Consequence readers:** ✅ C1 — profile→combat; hub/dialogue flag gates; hub `arrived_at_sect` gate ✅ with intro.
 - **Dialogue playback extraction:** ✅ C2 — embeddable textbox used by combat interludes.
+- **Dialogue UI hierarchy foundation:** ✅ C2b — tree matches `dialogue_ui_hierarchy.md`; Auto/Skip/Save stubs; Center portrait only.
 - **Combat interludes + bandit tutorial + intro plumbing/content:** ✅ C3 / C3b (art still color stubs; optional escort portraits later).
 - **Calendar / Chronicle UI wiring:** ✅ C4 — `RunCalendarState`, `MasterChronicle`, `PlaceCatalog`, `ActivityResolver`, `ChronicleCalendarPanel` all built; see Calendar / Chronicle Architecture above.
 - **Minimal combat resolution playback:** ✅ C5 — `CombatPlaybackStep` recorded by `CombatResolutionEngine`; `CombatResolutionPlayback` tweens markers / flashes blocks & interrupts / highlights log lines; `resolution_finished` deferred until replay ends (C3 interludes unchanged).
-- **Combat economy + movement intents:** ✅ C5b.1–C5b.3 — repriced major techniques; NPCs stop at melee adjacency; committed movement budgets resolve through live BFS intents with swaps/chains and floating refunds preserved.
+- **Combat economy + movement intents + sliding playback + procedural VFX:** ✅ C5b.1–C5b.5 — repriced major techniques; live BFS intents preserve swaps/chains and refunds; movement playback batches paths and animates movers concurrently; attack metadata drives reusable tinted/scaled procedural effects.
 - **Shop + inventory:** Overlay is a stub; item resources / buy flow / save payload not built (Phase C step C6).
 - **Hub omnidirectional map scroll:** Phase D.
 - **Qi cost / mastery / cooldown:** Spec only.

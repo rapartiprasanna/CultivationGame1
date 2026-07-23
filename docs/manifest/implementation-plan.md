@@ -46,6 +46,7 @@ Condensed roadmap from design sessions. **Combat mechanics detail** is in `syste
 ### Phase C groundwork (partial)
 - [x] **C1 consequence readers** — profile→combat stats; flag→hub unlock (`outer_slope` / `trained_morning_drills`); flag→dialogue (`chose_power_path` opening)
 - [x] **C2 dialogue playback extraction** — `DialoguePlaybackController` + `DialogueTextboxView`; `dialogue_scene` thin host
+- [x] **C2b dialogue UI hierarchy foundation** — restructure to `dialogue_ui_hierarchy.md` (interleaved with C5b; see checklist below) ✅
 - [x] **Display / combat HUD polish** — 1280×720 base + `canvas_items`/`expand` stretch; combat sidebar scrolls with Lock In / Retreat pinned visible
 - [x] **C3 combat interludes + bandit tutorial + intro plumbing** — see checklist below
 - [x] **C3b intro content pass** — departure → ambush → tutorial/hide → victory → sect arrival; hub gated on `arrived_at_sect`
@@ -61,7 +62,7 @@ Condensed roadmap from design sessions. **Combat mechanics detail** is in `syste
 - [x] **`CombatGridView` tween/flash APIs** — `tween_unit_to_tile`, `flash_tile`, `flash_unit`, `set_unit_tile`.
 - [x] **Turn / arena wiring** — `resolution_playback_requested` → arena replay → `notify_playback_finished` → defeat signals + `resolution_finished` (C3 AFTER_RESOLVE / HP_BELOW unchanged, just delayed until after visuals).
 - [x] Combat log lines appended and highlighted as each playback step fires (resolution logs no longer dump all at once).
-- [x] **C5b.1–C5b.3 combat economy + intent movement** — repriced major actions; NPC melee paths stop adjacent and spend remaining budget on Punch; queued movement now carries intent + committed tile budget and live-repaths via BFS around current occupancy while preserving simultaneous swaps/chains.
+- [x] **C5b.1–C5b.5 combat polish foundation** — repriced major actions; live BFS movement intents preserve simultaneous collision rules; consecutive MOVE steps batch into constant-speed paths and concurrent movers animate together; procedural technique VFX replay from side-channel steps.
 
 ### Phase C4 — Calendar / Chronicle demo slice
 - [x] **`RunCalendarState`** (`core/data/run_calendar_state.gd`) — per-slot `current_day`, `activity_log`, `consumed_event_ids`; persisted via `SaveService` (`SAVE_VERSION` bumped 2→3, `migrate` v2→v3 defaults old saves to day 1 / empty log).
@@ -86,13 +87,14 @@ Condensed roadmap from design sessions. **Combat mechanics detail** is in `syste
 | Combat resolution | ✅ Engine live + C5 minimal playback (tweens/flashes/log highlight); full wall-clock scrub remains Phase D |
 | Display / window | ✅ 1280×720 + stretch (`canvas_items` / `expand`); tweak in Project Settings → Display → Window |
 | NPC AoE policy | Fields set; beam AI not queued yet (no NPC beam in demo kit AI) |
-| **Combat polish (C5b)** | 🟡 C5b.1–C5b.3 complete; next C5b.4 sliding playback, then VFX and readability |
+| **Combat polish (C5b)** | 🟡 C5b.1–C5b.5 complete; next C5b.6 planning readability, then the 1v1/1v2 exit playtest |
 | Settings / Shop | Placeholder text only |
 | Chronicle Calendar | ✅ C4: real `RunCalendarState` clock, `ActivityResolver` look-ahead collapse, `MasterChronicle`/`PlayerChronicle`-backed UI; village hubs/travel/forced mains remain Phase D |
 | **Save system** | ✅ File Select: 3 always-visible files on main menu; active-file autosave; no hub picker; delete deferred |
 | Hub art | ✅ `assets/art/hub/sect_mountain.png` full-bleed; hotspots anchored to landmarks |
 | **Hub map scroll** | ❌ Planned — omnidirectional pan so the hub feels like a map (world around the mountain); see Phase D / Hub scroll note |
-| Portraits | 🟡 Partial: `instructor1`, `sect_elder_wise`, `sect_elder_stern` via `PortraitCatalog`; intro cast uses color stubs |
+| Portraits | 🟡 Partial art: `instructor1`, `sect_elder_wise`, `sect_elder_stern` via `PortraitCatalog`; intro cast uses color stubs. **C2b** L/C/R slots scaffolded; demo drives **Center** only |
+| **Dialogue UI (C2b)** | ✅ Hierarchy shell live (`BackgroundView`, L/C/R, `InvisibleAdvanceButton`, `DialogueOverlay`, centered choices, QuickMenu Log + Auto/Skip/Save stubs); BBCode on; combat embed hides Save/Log |
 | **Intro sequence** | ✅ Spine playable (name entry, ambush choice, tutorial fight, hide ending, sect arrival → hub) |
 | **Scene transitions** | ✅ Deferred `navigate_to` — no blank embedded window after combat / hide ending |
 
@@ -150,6 +152,20 @@ Today `scenes/dialogue/dialogue_scene.gd` fuses playback logic with the full-scr
 - [ ] Regression check: `training_grounds_intro` and `elder_audience` play identically (typewriter, choices, backlog, consequences, dialogue→combat handoff). *(manual in editor)*
 
 **Key files:** `scenes/dialogue/dialogue_scene.gd` (shrinks), new `core/dialogue/` + `ui/dialogue/`.
+
+#### C2b. Dialogue UI hierarchy foundation (can interleave with C5b.6) ✅
+Presentation-shell pass so the VN layer matches the scalable tree in `dialogue_ui_hierarchy.md`. **Does not block** C5b.6 planning readability. Preserve the C2 split: `DialoguePlaybackController` stays signal-only; this work is layout / thin view only.
+
+- [x] Restructure `scenes/dialogue/dialogue_scene.tscn` + `ui/dialogue/dialogue_textbox_view.tscn` to the canonical hierarchy: `BackgroundView`, `PortraitContainer` (L/C/R), `InvisibleAdvanceButton`, `DialogueOverlay` (`CanvasLayer`), `TextBoxContainer` + 20–40px margins, centered `ChoiceContainer`, `QuickMenu`.
+- [x] Enable `bbcode_enabled` on the dialogue body; keep typewriter via `visible_characters`.
+- [x] Wire advance + choice input blocking per blueprint (`InvisibleAdvanceButton` below portraits / above choice overlays; choice buttons catch focus when visible so advance does not fire).
+- [x] Migrate History → QuickMenu `LogButton`; keep Leave as full-scene host chrome (or QuickMenu-adjacent). Combat interludes omit Leave / Save.
+- [x] Stub Auto / Skip / Save (visible, disabled or “not in demo” hint) — no typewriter auto-advance, skip, or mid-dialogue save logic in C2b.
+- [x] Portrait: drive `CenterPortrait` from `PortraitCatalog` (current single-speaker behavior); leave `LeftPortrait` / `RightPortrait` in the tree, hidden unused.
+- [x] Background: `TextureRect` with keep-aspect-covered; demo uses `sect_mountain.png` for full-scene host — no per-script background API in C2b.
+- [x] Regression: hierarchy smoke `tests/dialogue/dialogue_c2b_smoke_test.gd`; combat overlay embeds shared view and hides Save + Log. Manual playtest of hub / intro / interludes still recommended.
+
+**Key files:** `docs/manifest/dialogue_ui_hierarchy.md`, `scenes/dialogue/dialogue_scene.*`, `ui/dialogue/dialogue_textbox_view.*`, `combat/ui/combat_dialogue_overlay.*`.
 
 #### C3. Combat interludes + tutorial fight (uses C2) ✅
 Mid-combat dialogue system, designed to be reused for story beats / cutscenes inside any future fight. See **Combat Interlude & Tutorial Checklist** below for full detail.
@@ -211,17 +227,18 @@ Not the full wall-clock scrub — just enough motion to sell the timeline model:
 - [x] Movement progress/refunds are keyed by queued-action identity, preventing consecutive Walk actions at a shared timeline boundary from overwriting each other.
 - [x] Seed tests: stationary-blocker BFS detour; legal chain/swap; failed-chain propagation; duplicate claim waits; enclosed unit waits/refunds; retreat increases distance.
 
-**C5b.4 Sliding movement presentation, Tier 1 (S–M)** — grid is a planning aid; resolution motion reads as continuous sliding. Logic stays tile-based (Tier 2 / true continuous sim = Direction 2, `combat-directions.md` §4).
-- [ ] `CombatResolutionPlayback`: merge consecutive MOVE steps per combatant into one constant-speed multi-tile path tween (no per-tile stop-start).
-- [ ] Same-timestamp movers animate **concurrently** (today all steps play strictly sequentially).
+**C5b.4 Sliding movement presentation, Tier 1 (S–M) ✅** — grid is a planning aid; resolution motion reads as continuous sliding. Logic stays tile-based (Tier 2 / true continuous sim = Direction 2, `combat-directions.md` §4).
+- [x] `CombatResolutionPlayback` batches consecutive MOVE steps per combatant into one linear, constant-speed multi-tile path tween (no per-tile stop-start).
+- [x] Same-timestamp movers begin concurrently; later starters are staggered by recorded timestamp rank, while each combatant's consecutive path remains continuous. Swaps/chains no longer replay one marker at a time.
+- [x] Playback steps retain their resolver timeline timestamps for diagnostics and future wall-clock alignment.
 - [ ] Optional feel: dim tile borders during the resolution phase.
 
-**C5b.5 Procedural technique VFX (M)** — no sprite sheets; color/size parameterized per technique.
-- [ ] New `PlaybackStepKind`s: `ATTACK_SWING`, `HIT_IMPACT`, `BEAM_LINE`, `MISS_WHIFF`; emitted from `_resolve_simultaneous_damage` / beam pulse / miss paths.
-- [ ] `CombatAction` fields: `vfx_color: Color`, `vfx_scale: float` (different sword-slash techniques = same arc scene, different tint/size/trail).
-- [ ] `combat/vfx/` library: slash arc (`Polygon2D` arc + scale/rotate/fade tween, ~0.2 s), beam (`Line2D` + gradient/scroll shader, pulse per duration tick), impact burst (one `GPUParticles2D` scene tinted per damage channel), damage floaters.
-- [ ] Game feel: 60–80 ms hit-stop + 2–3 px screen shake on `HIT_IMPACT`.
-- [ ] Playback spawns VFX on an overlay layer above `CombatGridView`; logic engine untouched (side-channel steps only, same C5 pattern).
+**C5b.5 Procedural technique VFX (M) ✅** — no sprite sheets; color/size parameterized per technique.
+- [x] New `PlaybackStepKind`s: `ATTACK_SWING`, `HIT_IMPACT`, `BEAM_LINE`, `MISS_WHIFF`; emitted from `_resolve_simultaneous_damage` / beam pulse / miss paths.
+- [x] `CombatAction` fields: `vfx_color: Color`, `vfx_scale: float` (runtime `ActionLibrary` + mirrored `.tres` definitions).
+- [x] `combat/vfx/` library: procedural slash arc (`Polygon2D`), pulsing gradient beam (`Line2D` + shader), tinted `GPUParticles2D` impact burst, damage / MISS floaters.
+- [x] Game feel: 70 ms playback hit-stop + 2.5 px HUD shake on `HIT_IMPACT`.
+- [x] Playback spawns VFX on an overlay layer above `CombatGridView`; logic engine remains instant and only records side-channel steps.
 
 **C5b.6 Planning readability pass (S–M)** — misses must read as "I gambled on their position", not "the game cheated".
 - [ ] Enemy ghost markers: last-turn end position + faded movement trail on the planning grid.
@@ -244,6 +261,7 @@ Not the full wall-clock scrub — just enough motion to sell the timeline model:
 - **Entrance-exam minigames** (1–2 bespoke minigames at the sect exam; demo uses dialogue-driven exam instead — see Intro Sequence Spec)
 - **NPC relationship / dating system** (junior disciple becomes dateable; demo ships only the `escort_disciple_affection` stub counter)
 - Additional portrait expression variants (Instructor stern/neutral split, Elder neutral, etc.)
+- **Dialogue UI follow-ups (after C2b scaffold):** working Auto / Skip; Save-from-dialogue; multi-slot speaker staging (`DialogueLine` portrait slot field for L/C/R); per-script background keys; richer QuickMenu
 - Save file **delete** (clear a slot to start a brand-new run on that file)
 - Perception / Comprehension intel stats
 - Qi cost enforcement, technique mastery, cooldowns
@@ -399,8 +417,8 @@ Reference `system-prompt.md` §6.
 Pick up from **Phase C, step C5b (combat polish — Direction 1)** unless directed otherwise. Combat outranks shop + inventory (decision 2026-07-16; see `combat-directions.md`):
 
 ```
-1. C5b.4 — sliding playback with merged movement and concurrent same-timestamp movers
-2. C5b.5–C5b.6 — procedural VFX and planning readability
+1. C5b.6 — planning readability
+2. C5b exit-checkpoint playtest — 1v1 + 1v2
 ```
 
 **Key files to open:**
@@ -466,4 +484,4 @@ Reference `system-prompt.md` §4.11 for algorithm.
 
 Copy into next chat:
 
-> **Project:** CultivationGame1 (Godot 4.6) at `~/Documents/GodotGames/cultivation-game-1`. Design docs in `docs/manifest/` (`system-prompt.md`, `architecture.md`, `implementation-plan.md`, `combat-directions.md`). Phase A–B combat, File Select, C1–C3b intro spine, deferred scene navigation (`navigate_to`), **C4 calendar/chronicle**, **C5 minimal combat resolution playback**, and **C5b.1–C5b.3 combat economy + live movement intents** are built. Next: **C5b.4 sliding/concurrent movement playback**, then procedural VFX and planning readability per `combat-directions.md`; then C6 shop + inventory and C7 settings. Phase D: hub map scroll, entrance-exam minigames, dating.
+> **Project:** CultivationGame1 (Godot 4.6) at `~/Documents/GodotGames/cultivation-game-1`. Design docs in `docs/manifest/` (`system-prompt.md`, `architecture.md`, `implementation-plan.md`, `combat-directions.md`). Phase A–B combat, File Select, C1–C3b intro spine, deferred scene navigation (`navigate_to`), **C4 calendar/chronicle**, **C5 minimal combat resolution playback**, and **C5b.1–C5b.5 combat economy + live movement intents + sliding playback + procedural VFX** are built. Next: **C5b.6 planning readability**, then the C5b 1v1/1v2 exit playtest; then C6 shop + inventory and C7 settings. Phase D: hub map scroll, entrance-exam minigames, dating.

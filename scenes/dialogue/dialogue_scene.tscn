@@ -1,7 +1,8 @@
-[gd_scene load_steps=3 format=3 uid="uid://dialoguescene001"]
+[gd_scene load_steps=4 format=3 uid="uid://dialoguescene001"]
 
 [ext_resource type="Script" path="res://scenes/dialogue/dialogue_scene.gd" id="1_dialogue"]
 [ext_resource type="PackedScene" uid="uid://dialoguetextbox01" path="res://ui/dialogue/dialogue_textbox_view.tscn" id="2_textbox"]
+[ext_resource type="Texture2D" path="res://assets/art/hub/sect_mountain.png" id="3_bg"]
 
 [node name="DialogueScene" type="Control"]
 layout_mode = 3
@@ -12,7 +13,8 @@ grow_horizontal = 2
 grow_vertical = 2
 script = ExtResource("1_dialogue")
 
-[node name="Background" type="ColorRect" parent="."]
+[node name="BackgroundView" type="TextureRect" parent="."]
+unique_name_in_owner = true
 layout_mode = 1
 anchors_preset = 15
 anchor_right = 1.0
@@ -20,7 +22,9 @@ anchor_bottom = 1.0
 grow_horizontal = 2
 grow_vertical = 2
 mouse_filter = 2
-color = Color(0.08, 0.1, 0.14, 1)
+texture = ExtResource("3_bg")
+expand_mode = 1
+stretch_mode = 6
 
 [node name="DialogueTextboxView" parent="." instance=ExtResource("2_textbox")]
 unique_name_in_owner = true
@@ -31,8 +35,10 @@ anchor_bottom = 1.0
 grow_horizontal = 2
 grow_vertical = 2
 
-[node name="TopBar" type="HBoxContainer" parent="."]
-layout_mode = 1
+[node name="HostChrome" type="CanvasLayer" parent="."]
+layer = 6
+
+[node name="TopBar" type="HBoxContainer" parent="HostChrome"]
 anchors_preset = 10
 anchor_right = 1.0
 offset_left = 24.0
@@ -42,20 +48,16 @@ offset_bottom = 56.0
 grow_horizontal = 2
 theme_override_constants/separation = 12
 
-[node name="TitleLabel" type="Label" parent="TopBar"]
+[node name="TitleLabel" type="Label" parent="HostChrome/TopBar"]
 unique_name_in_owner = true
 layout_mode = 2
 size_flags_horizontal = 3
 theme_override_font_sizes/font_size = 22
 text = "Dialogue"
 
-[node name="BacklogButton" type="Button" parent="TopBar"]
-layout_mode = 2
-text = "History"
-
-[node name="LeaveButton" type="Button" parent="TopBar"]
+[node name="LeaveButton" type="Button" parent="HostChrome/TopBar"]
+unique_name_in_owner = true
 layout_mode = 2
 text = "Leave"
 
-[connection signal="pressed" from="TopBar/BacklogButton" to="." method="_on_backlog_button_pressed"]
-[connection signal="pressed" from="TopBar/LeaveButton" to="." method="_on_leave_button_pressed"]
+[connection signal="pressed" from="HostChrome/TopBar/LeaveButton" to="." method="_on_leave_button_pressed"]

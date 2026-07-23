@@ -14,6 +14,7 @@ var _controller: DialoguePlaybackController
 func _ready() -> void:
 	hide_overlay()
 	textbox_view.set_backlog_enabled(false)
+	textbox_view.set_show_save_button(false)
 
 
 func show_script(script: DialogueScript) -> void:
