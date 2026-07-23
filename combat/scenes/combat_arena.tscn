@@ -134,6 +134,7 @@ horizontal_scroll_mode = 0
 [node name="ScrollContent" type="VBoxContainer" parent="CanvasLayer/HUD/MainMargin/MainHBox/CombatPlanningSidebar/SidebarMargin/SidebarVBox/SidebarScroll" unique_id=900100002]
 layout_mode = 2
 size_flags_horizontal = 3
+size_flags_vertical = 0
 theme_override_constants/separation = 8
 
 [node name="PhaseLabel" type="Label" parent="CanvasLayer/HUD/MainMargin/MainHBox/CombatPlanningSidebar/SidebarMargin/SidebarVBox/SidebarScroll/ScrollContent" unique_id=1001180702]
@@ -170,6 +171,12 @@ unique_name_in_owner = true
 custom_minimum_size = Vector2(140, 0)
 layout_mode = 2
 
+[node name="ThreatRingToggle" type="CheckButton" parent="CanvasLayer/HUD/MainMargin/MainHBox/CombatPlanningSidebar/SidebarMargin/SidebarVBox/SidebarScroll/ScrollContent" unique_id=900200001]
+unique_name_in_owner = true
+layout_mode = 2
+button_pressed = true
+text = "Show melee threat rings"
+
 [node name="SkillsHeader" type="Label" parent="CanvasLayer/HUD/MainMargin/MainHBox/CombatPlanningSidebar/SidebarMargin/SidebarVBox/SidebarScroll/ScrollContent" unique_id=1230939977]
 layout_mode = 2
 text = "Skills"
@@ -191,20 +198,20 @@ text = "Action Queue"
 
 [node name="QueueList" type="ItemList" parent="CanvasLayer/HUD/MainMargin/MainHBox/CombatPlanningSidebar/SidebarMargin/SidebarVBox/SidebarScroll/ScrollContent" unique_id=2040190994]
 unique_name_in_owner = true
-custom_minimum_size = Vector2(0, 72)
+custom_minimum_size = Vector2(0, 96)
 layout_mode = 2
 
-[node name="QueueButtons" type="HBoxContainer" parent="CanvasLayer/HUD/MainMargin/MainHBox/CombatPlanningSidebar/SidebarMargin/SidebarVBox/SidebarScroll/ScrollContent" unique_id=1467924736]
+[node name="QueueButtons" type="HBoxContainer" parent="CanvasLayer/HUD/MainMargin/MainHBox/CombatPlanningSidebar/SidebarMargin/SidebarVBox" unique_id=1467924736]
 layout_mode = 2
 theme_override_constants/separation = 8
 
-[node name="UndoButton" type="Button" parent="CanvasLayer/HUD/MainMargin/MainHBox/CombatPlanningSidebar/SidebarMargin/SidebarVBox/SidebarScroll/ScrollContent/QueueButtons" unique_id=1353846026]
+[node name="UndoButton" type="Button" parent="CanvasLayer/HUD/MainMargin/MainHBox/CombatPlanningSidebar/SidebarMargin/SidebarVBox/QueueButtons" unique_id=1353846026]
 unique_name_in_owner = true
 layout_mode = 2
 size_flags_horizontal = 3
 text = "Undo"
 
-[node name="ClearButton" type="Button" parent="CanvasLayer/HUD/MainMargin/MainHBox/CombatPlanningSidebar/SidebarMargin/SidebarVBox/SidebarScroll/ScrollContent/QueueButtons" unique_id=1168266454]
+[node name="ClearButton" type="Button" parent="CanvasLayer/HUD/MainMargin/MainHBox/CombatPlanningSidebar/SidebarMargin/SidebarVBox/QueueButtons" unique_id=1168266454]
 unique_name_in_owner = true
 layout_mode = 2
 size_flags_horizontal = 3

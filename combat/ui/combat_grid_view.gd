@@ -10,13 +10,19 @@ const GAP := 2
 const COLOR_TILE_A := Color(0.42, 0.38, 0.32, 1.0)
 const COLOR_TILE_B := Color(0.28, 0.25, 0.22, 1.0)
 const COLOR_GRID_BORDER := Color(0.65, 0.58, 0.45, 1.0)
+const COLOR_TRAIL := Color(0.72, 0.38, 0.28, 1.0)
+const COLOR_THREAT := Color(0.78, 0.22, 0.28, 1.0)
+const COLOR_GHOST_BADGE := Color(0.65, 0.2, 0.18, 0.35)
 
 var grid_size: Vector2i = Vector2i(8, 8)
 var _tile_panels: Dictionary = {}
 var _tile_buttons: Dictionary = {}
 var _highlights: Dictionary = {}
 var _provisional_path_tiles: Dictionary = {}
+var _trail_tiles: Dictionary = {}
+var _threat_tiles: Dictionary = {}
 var _unit_markers: Dictionary = {}
+var _ghost_markers: Dictionary = {}
 
 
 func _ready() -> void:
@@ -41,6 +47,8 @@ func _build_tiles() -> void:
 		child.queue_free()
 	_tile_panels.clear()
 	_tile_buttons.clear()
+	_unit_markers.clear()
+	_ghost_markers.clear()
 
 	for y in grid_size.y:
 		for x in grid_size.x:
@@ -90,6 +98,67 @@ func set_provisional_path(tiles: Array[Vector2i]) -> void:
 	_refresh_tile_colors()
 
 
+func set_movement_trails(tiles: Array[Vector2i]) -> void:
+	_trail_tiles.clear()
+	for tile in tiles:
+		_trail_tiles[tile] = true
+	_refresh_tile_colors()
+
+
+func set_threat_tiles(tiles: Array[Vector2i]) -> void:
+	_threat_tiles.clear()
+	for tile in tiles:
+		_threat_tiles[tile] = true
+	_refresh_tile_colors()
+
+
+func clear_planning_overlays() -> void:
+	_trail_tiles.clear()
+	_threat_tiles.clear()
+	_clear_ghost_markers()
+	_refresh_tile_colors()
+
+
+## Ghosts show where enemies began the previous resolution (faded marker).
+## `ghosts` entries: { "combatant_id": String, "tile": Vector2i, "label": String }
+func refresh_enemy_ghosts(ghosts: Array[Dictionary]) -> void:
+	_clear_ghost_markers()
+	for ghost in ghosts:
+		var combatant_id := str(ghost.get("combatant_id", ""))
+		var tile: Vector2i = ghost.get("tile", Vector2i(-1, -1)) as Vector2i
+		var label := str(ghost.get("label", "E"))
+		if combatant_id.is_empty() or not _tile_panels.has(tile):
+			continue
+
+		var marker_root := Control.new()
+		marker_root.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		marker_root.size = Vector2(TILE_SIZE, TILE_SIZE)
+		marker_root.position = _tile_to_pixel(tile)
+		marker_root.modulate = Color(1.0, 1.0, 1.0, 0.55)
+		marker_root.z_index = 1
+
+		var badge := ColorRect.new()
+		badge.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		badge.position = Vector2(10, 10)
+		badge.size = Vector2(TILE_SIZE - 20, TILE_SIZE - 20)
+		badge.color = COLOR_GHOST_BADGE
+		marker_root.add_child(badge)
+
+		var marker := Label.new()
+		marker.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		marker.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		marker.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		marker.position = Vector2.ZERO
+		marker.size = Vector2(TILE_SIZE, TILE_SIZE)
+		marker.text = label
+		marker.add_theme_color_override("font_color", Color(1.0, 0.85, 0.8, 0.85))
+		marker.add_theme_font_size_override("font_size", 14)
+		marker_root.add_child(marker)
+
+		add_child(marker_root)
+		_ghost_markers[combatant_id] = marker_root
+
+
 func refresh_units(combatants: Array[CombatantState]) -> void:
 	for marker in _unit_markers.values():
 		if is_instance_valid(marker):
@@ -128,6 +197,8 @@ func refresh_units(combatants: Array[CombatantState]) -> void:
 
 		add_child(marker_root)
 		_unit_markers[combatant.combatant_id] = marker_root
+		## Keep living markers above ghosts / trail tints.
+		marker_root.z_index = 2
 
 
 ## Snap a living marker to a tile without rebuilding (used by C5 playback).
@@ -222,6 +293,10 @@ func _enemy_marker_label(combatant: CombatantState) -> String:
 func _refresh_tile_colors() -> void:
 	for tile in _tile_panels.keys():
 		var color := _base_color_for(tile)
+		if _threat_tiles.has(tile):
+			color = color.lerp(COLOR_THREAT, 0.28)
+		if _trail_tiles.has(tile):
+			color = color.lerp(COLOR_TRAIL, 0.32)
 		if _highlights.has(tile):
 			color = _highlights[tile]
 		elif _provisional_path_tiles.has(tile):
@@ -233,6 +308,13 @@ func _base_color_for(tile: Vector2i) -> Color:
 	if (tile.x + tile.y) % 2 == 1:
 		return COLOR_TILE_B
 	return COLOR_TILE_A
+
+
+func _clear_ghost_markers() -> void:
+	for marker in _ghost_markers.values():
+		if is_instance_valid(marker):
+			marker.queue_free()
+	_ghost_markers.clear()
 
 
 func _paint_tile(tile: Vector2i, color: Color) -> void:

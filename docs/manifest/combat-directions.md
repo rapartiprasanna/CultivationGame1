@@ -108,7 +108,7 @@ Canonical checklist: `implementation-plan.md` → **Phase C5b**. Six workstreams
    concurrent same-timestamp movers. Logic stays tile-based.
 5. **C5b.5 Procedural technique VFX layer** — M. Slash arcs / beam lines / impact bursts /
    hit-stop / shake, tinted+scaled per technique via `vfx_color` / `vfx_scale`.
-6. **C5b.6 Planning readability pass** — S–M. Enemy ghosts, threat rings, honest miss
+6. **C5b.6 Planning readability pass** — S–M ✅. Enemy ghosts, threat rings, honest miss
    feedback.
 
 **Deliberate non-feature — no free auto-approach:** approach and retreat must cost the same

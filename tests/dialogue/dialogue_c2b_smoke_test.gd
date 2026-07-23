@@ -64,6 +64,12 @@ func _test_textbox_hierarchy() -> PackedStringArray:
 		failures.append("Auto/Skip/Save stubs must be disabled")
 	if overlay == null or not (overlay is CanvasLayer):
 		failures.append("DialogueOverlay CanvasLayer missing")
+	else:
+		## Nested CanvasLayers ignore ancestor hide; hosts must toggle this node directly.
+		(overlay as CanvasLayer).visible = false
+		if (overlay as CanvasLayer).visible:
+			failures.append("DialogueOverlay CanvasLayer.visible should be assignable")
+		(overlay as CanvasLayer).visible = true
 
 	textbox.queue_free()
 	return failures
@@ -112,6 +118,25 @@ func _test_combat_overlay_embed() -> PackedStringArray:
 	var dim := overlay.find_child("Dim", true, false)
 	if dim == null:
 		failures.append("CombatDialogueOverlay missing Dim")
+	var nested := overlay.find_child("DialogueOverlay", true, false)
+	if nested == null or not (nested is CanvasLayer):
+		failures.append("Combat embed missing nested DialogueOverlay CanvasLayer")
 
 	overlay.free()
+
+	var arena_packed: PackedScene = load("res://combat/scenes/combat_arena.tscn")
+	if arena_packed == null:
+		failures.append("combat_arena.tscn failed to load")
+		return failures
+	var arena: Node = arena_packed.instantiate()
+	var undo := arena.find_child("UndoButton", true, false)
+	var lock_in := arena.find_child("LockInButton", true, false)
+	var scroll := arena.find_child("SidebarScroll", true, false)
+	if undo == null or lock_in == null:
+		failures.append("Combat sidebar missing Undo/Lock In buttons")
+	elif scroll != null and scroll.is_ancestor_of(undo):
+		failures.append("Undo/Clear must be pinned outside SidebarScroll with Lock In")
+	elif lock_in.get_parent() == null or not lock_in.get_parent().is_ancestor_of(undo):
+		failures.append("Undo/Clear should be pinned under the same sidebar column as Lock In")
+	arena.free()
 	return failures

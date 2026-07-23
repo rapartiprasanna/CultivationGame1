@@ -63,6 +63,7 @@ Condensed roadmap from design sessions. **Combat mechanics detail** is in `syste
 - [x] **Turn / arena wiring** — `resolution_playback_requested` → arena replay → `notify_playback_finished` → defeat signals + `resolution_finished` (C3 AFTER_RESOLVE / HP_BELOW unchanged, just delayed until after visuals).
 - [x] Combat log lines appended and highlighted as each playback step fires (resolution logs no longer dump all at once).
 - [x] **C5b.1–C5b.5 combat polish foundation** — repriced major actions; live BFS movement intents preserve simultaneous collision rules; consecutive MOVE steps batch into constant-speed paths and concurrent movers animate together; procedural technique VFX replay from side-channel steps.
+- [x] **C5b.6 planning readability** — enemy last-turn start ghosts + faded movement trails; sidebar melee threat-ring toggle; honest `MISS_WHIFF` VFX + empty-air log lines (from C5b.5 wiring).
 
 ### Phase C4 — Calendar / Chronicle demo slice
 - [x] **`RunCalendarState`** (`core/data/run_calendar_state.gd`) — per-slot `current_day`, `activity_log`, `consumed_event_ids`; persisted via `SaveService` (`SAVE_VERSION` bumped 2→3, `migrate` v2→v3 defaults old saves to day 1 / empty log).
@@ -87,7 +88,7 @@ Condensed roadmap from design sessions. **Combat mechanics detail** is in `syste
 | Combat resolution | ✅ Engine live + C5 minimal playback (tweens/flashes/log highlight); full wall-clock scrub remains Phase D |
 | Display / window | ✅ 1280×720 + stretch (`canvas_items` / `expand`); tweak in Project Settings → Display → Window |
 | NPC AoE policy | Fields set; beam AI not queued yet (no NPC beam in demo kit AI) |
-| **Combat polish (C5b)** | 🟡 C5b.1–C5b.5 complete; next C5b.6 planning readability, then the 1v1/1v2 exit playtest |
+| **Combat polish (C5b)** | ✅ C5b.1–C5b.6 complete; next is the 1v1/1v2 exit playtest |
 | Settings / Shop | Placeholder text only |
 | Chronicle Calendar | ✅ C4: real `RunCalendarState` clock, `ActivityResolver` look-ahead collapse, `MasterChronicle`/`PlayerChronicle`-backed UI; village hubs/travel/forced mains remain Phase D |
 | **Save system** | ✅ File Select: 3 always-visible files on main menu; active-file autosave; no hub picker; delete deferred |
@@ -240,10 +241,11 @@ Not the full wall-clock scrub — just enough motion to sell the timeline model:
 - [x] Game feel: 70 ms playback hit-stop + 2.5 px HUD shake on `HIT_IMPACT`.
 - [x] Playback spawns VFX on an overlay layer above `CombatGridView`; logic engine remains instant and only records side-channel steps.
 
-**C5b.6 Planning readability pass (S–M)** — misses must read as "I gambled on their position", not "the game cheated".
-- [ ] Enemy ghost markers: last-turn end position + faded movement trail on the planning grid.
-- [ ] Melee threat ring (adjacency band) toggle around enemies.
-- [ ] Miss feedback: `MISS_WHIFF` VFX + explicit log line ("swings through empty air — the target has moved").
+**C5b.6 Planning readability pass (S–M)** ✅ — misses must read as "I gambled on their position", not "the game cheated".
+- [x] Enemy ghost markers: last-turn **start** position (faded `e`/`eN` marker) + faded movement trail tiles on the planning grid. Recorded after resolve from start positions + MOVE/BLINK playback steps (`CombatantState.record_last_turn_motion` / `CombatTurnManager._record_last_turn_planning_hints`).
+- [x] Melee threat ring (8-way adjacency band) toggle around enemies — sidebar `Show melee threat rings` (default on).
+- [x] Miss feedback: `MISS_WHIFF` VFX + explicit log line ("swings through empty air — the target has moved" / "no target").
+- [x] Headless seed: `tests/combat/combat_planning_readability_seed_test.gd`.
 
 **Exit checkpoint:** playtest 1v1 + 1v2 after C5b. Planning feels great → evaluate Direction 2 upgrade (`combat-directions.md` §4). Still feels like homework → re-read archived Directions 3/4 before authoring more techniques.
 
@@ -414,17 +416,17 @@ Reference `system-prompt.md` §6.
 
 ## Next Session Starter Tasks
 
-Pick up from **Phase C, step C5b (combat polish — Direction 1)** unless directed otherwise. Combat outranks shop + inventory (decision 2026-07-16; see `combat-directions.md`):
+Pick up from **Phase C, C5b exit checkpoint** unless directed otherwise. Combat outranks shop + inventory (decision 2026-07-16; see `combat-directions.md`):
 
 ```
-1. C5b.6 — planning readability
-2. C5b exit-checkpoint playtest — 1v1 + 1v2
+1. C5b exit-checkpoint playtest — 1v1 + 1v2 (Mountain Gate + Outer Slope)
+2. If planning feels great → evaluate Direction 2; else re-read archived Directions 3/4
+3. Then C6 shop + inventory → C7 settings
 ```
 
 **Key files to open:**
-- `combat/data/action_library.gd`, `combat/actions/*.tres` (duplicated definitions — keep in sync)
-- `combat/core/combat_turn_manager.gd` (`_generate_basic_npc_queue`, leftover fill), `combat/core/combat_resolution_engine.gd` (`_resolve_movement_ticks`, substitutions)
-- `combat/ui/combat_resolution_playback.gd`, `combat/data/combat_playback_step.gd` (C5b.4/C5b.5)
+- `combat/ui/combat_grid_view.gd`, `combat/scenes/combat_arena.gd`, `combat/ui/combat_planning_sidebar.gd` (C5b.6 ghosts / trails / threat rings)
+- `combat/data/combatant_state.gd`, `combat/core/combat_turn_manager.gd` (last-turn motion recording)
 - `docs/manifest/combat-directions.md` (decision record; Direction 2 upgrade spec)
 
 Then proceed C6 (shop) → C7 (settings).
@@ -484,4 +486,4 @@ Reference `system-prompt.md` §4.11 for algorithm.
 
 Copy into next chat:
 
-> **Project:** CultivationGame1 (Godot 4.6) at `~/Documents/GodotGames/cultivation-game-1`. Design docs in `docs/manifest/` (`system-prompt.md`, `architecture.md`, `implementation-plan.md`, `combat-directions.md`). Phase A–B combat, File Select, C1–C3b intro spine, deferred scene navigation (`navigate_to`), **C4 calendar/chronicle**, **C5 minimal combat resolution playback**, and **C5b.1–C5b.5 combat economy + live movement intents + sliding playback + procedural VFX** are built. Next: **C5b.6 planning readability**, then the C5b 1v1/1v2 exit playtest; then C6 shop + inventory and C7 settings. Phase D: hub map scroll, entrance-exam minigames, dating.
+> **Project:** CultivationGame1 (Godot 4.6) at `~/Documents/GodotGames/cultivation-game-1`. Design docs in `docs/manifest/` (`system-prompt.md`, `architecture.md`, `implementation-plan.md`, `combat-directions.md`). Phase A–B combat, File Select, C1–C3b intro spine, deferred scene navigation (`navigate_to`), **C4 calendar/chronicle**, **C5 minimal combat resolution playback**, and **C5b.1–C5b.6 combat polish** (economy, live movement intents, sliding playback, procedural VFX, planning ghosts/trails/threat rings, honest miss feedback) are built. Next: **C5b 1v1/1v2 exit playtest**, then C6 shop + inventory and C7 settings. Phase D: hub map scroll, entrance-exam minigames, dating.

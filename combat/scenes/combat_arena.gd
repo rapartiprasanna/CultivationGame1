@@ -126,6 +126,7 @@ func _connect_signals() -> void:
 	sidebar.lock_in_pressed.connect(_on_lock_in_pressed)
 	sidebar.retreat_pressed.connect(_on_retreat_pressed)
 	sidebar.default_mode_changed.connect(_on_default_mode_changed)
+	sidebar.threat_rings_toggled.connect(_on_threat_rings_toggled)
 
 
 func _refresh_all_views() -> void:
@@ -134,6 +135,7 @@ func _refresh_all_views() -> void:
 	_apply_gating_to_sidebar()
 	if _resolution_playback == null or not _resolution_playback.is_playing():
 		grid_view.refresh_units(turn_manager.combatants)
+	_refresh_planning_readability()
 	_refresh_targeting_highlights()
 	_refresh_movement_preview()
 
@@ -223,6 +225,7 @@ func _on_playback_finished() -> void:
 		return
 	grid_view.clear_highlights()
 	grid_view.refresh_units(turn_manager.combatants)
+	_refresh_planning_readability()
 	sidebar.refresh_from_player(turn_manager.get_player(), _selected_action)
 	_apply_gating_to_sidebar()
 	turn_manager.notify_playback_finished()
@@ -446,6 +449,65 @@ func _refresh_targeting_highlights() -> void:
 	grid_view.set_highlights(highlights)
 
 
+func _refresh_planning_readability() -> void:
+	if (
+		turn_manager.phase != CombatEnums.CombatPhase.PLANNING
+		or (_resolution_playback != null and _resolution_playback.is_playing())
+	):
+		grid_view.clear_planning_overlays()
+		return
+
+	var trail_tiles: Array[Vector2i] = []
+	var ghosts: Array[Dictionary] = []
+	for enemy in turn_manager.get_enemies():
+		if not enemy.is_alive():
+			continue
+		for tile in enemy.last_turn_movement_trail:
+			if not trail_tiles.has(tile):
+				trail_tiles.append(tile)
+		if not enemy.has_last_turn_ghost:
+			continue
+		if enemy.last_turn_start_position == enemy.grid_position:
+			continue
+		ghosts.append({
+			"combatant_id": enemy.combatant_id,
+			"tile": enemy.last_turn_start_position,
+			"label": _enemy_ghost_label(enemy),
+		})
+
+	grid_view.set_movement_trails(trail_tiles)
+	grid_view.refresh_enemy_ghosts(ghosts)
+
+	var threat_tiles: Array[Vector2i] = []
+	if sidebar.are_threat_rings_enabled():
+		threat_tiles = _collect_enemy_threat_tiles()
+	grid_view.set_threat_tiles(threat_tiles)
+
+
+func _collect_enemy_threat_tiles() -> Array[Vector2i]:
+	var tiles: Array[Vector2i] = []
+	for enemy in turn_manager.get_enemies():
+		if not enemy.is_alive():
+			continue
+		for offset in GridUtils.ALL_DIRECTIONS:
+			var tile: Vector2i = enemy.grid_position + offset
+			if not GridUtils.is_within_bounds(tile, turn_manager.grid_size):
+				continue
+			if not tiles.has(tile):
+				tiles.append(tile)
+	return tiles
+
+
+func _enemy_ghost_label(enemy: CombatantState) -> String:
+	var digits := ""
+	for character in enemy.combatant_id:
+		if character >= "0" and character <= "9":
+			digits += character
+	if digits.is_empty():
+		return "e"
+	return "e" + digits
+
+
 func _refresh_movement_preview() -> void:
 	var preview_tiles: Array[Vector2i] = []
 	if turn_manager.phase != CombatEnums.CombatPhase.PLANNING:
@@ -500,6 +562,13 @@ func _on_lock_in_pressed() -> void:
 
 func _on_default_mode_changed(mode: CombatEnums.DefaultMode) -> void:
 	turn_manager.set_player_default_mode(mode)
+
+
+func _on_threat_rings_toggled(_enabled: bool) -> void:
+	_refresh_planning_readability()
+	## Targeting highlights sit above threat tints; re-apply if mid-target.
+	_refresh_targeting_highlights()
+	_refresh_movement_preview()
 
 
 func _on_retreat_pressed() -> void:

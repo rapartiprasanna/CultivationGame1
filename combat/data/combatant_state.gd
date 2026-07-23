@@ -28,11 +28,30 @@ var last_target_id: String = ""
 var queued_actions: Array[QueuedCombatAction] = []
 var allocated_points: int = 0
 
+## Planning readability (C5b.6): where this unit began the previous resolution,
+## plus tiles entered while moving/blinking. Cleared until the first resolve.
+var last_turn_start_position: Vector2i = Vector2i(-1, -1)
+var last_turn_movement_trail: Array[Vector2i] = []
+var has_last_turn_ghost: bool = false
+
 
 func reset_turn_state() -> void:
 	floating_points = 0
 	queued_actions.clear()
 	allocated_points = 0
+
+
+## Snapshots start position + movement trail after a resolve for the next planning phase.
+func record_last_turn_motion(
+	start_position: Vector2i,
+	trail_tiles: Array[Vector2i]
+) -> void:
+	last_turn_start_position = start_position
+	last_turn_movement_trail = trail_tiles.duplicate()
+	has_last_turn_ghost = (
+		not trail_tiles.is_empty()
+		or start_position != grid_position
+	)
 
 
 func get_remaining_points() -> int:

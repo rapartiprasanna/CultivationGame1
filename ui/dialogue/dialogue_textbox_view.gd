@@ -6,6 +6,7 @@ extends Control
 
 @export var backlog_enabled: bool = true
 @export var show_save_button: bool = true
+@export var show_stub_playback_buttons: bool = true
 
 @onready var left_portrait: TextureRect = %LeftPortrait
 @onready var center_portrait: TextureRect = %CenterPortrait
@@ -26,6 +27,8 @@ extends Control
 @onready var save_button: Button = %SaveButton
 @onready var auto_button: Button = %AutoButton
 @onready var skip_button: Button = %SkipButton
+@onready var dialogue_overlay_layer: CanvasLayer = $DialogueOverlay
+@onready var quick_menu: HBoxContainer = %QuickMenu
 
 var _controller: DialoguePlaybackController
 
@@ -39,6 +42,27 @@ func _ready() -> void:
 	right_portrait.visible = false
 	name_confirm_button.pressed.connect(_on_name_confirm_pressed)
 	name_line_edit.text_submitted.connect(_on_name_text_submitted)
+	## Nested CanvasLayers do not inherit ancestor visibility — keep in sync explicitly.
+	sync_overlay_layer_visibility()
+
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_VISIBILITY_CHANGED:
+		sync_overlay_layer_visibility()
+
+
+## CanvasLayer children ignore parent/ancestor hide. Call after host show/hide.
+func sync_overlay_layer_visibility() -> void:
+	set_overlay_layer_visible(is_visible_in_tree())
+
+
+func set_overlay_layer_visible(should_show: bool) -> void:
+	var layer: CanvasLayer = dialogue_overlay_layer
+	if layer == null:
+		layer = get_node_or_null("DialogueOverlay") as CanvasLayer
+	if layer != null:
+		layer.visible = should_show
+
 
 
 func _process(delta: float) -> void:
@@ -73,6 +97,11 @@ func set_show_save_button(enabled: bool) -> void:
 	_apply_chrome_visibility()
 
 
+func set_show_stub_playback_buttons(enabled: bool) -> void:
+	show_stub_playback_buttons = enabled
+	_apply_chrome_visibility()
+
+
 func toggle_backlog() -> void:
 	if not backlog_enabled:
 		return
@@ -104,7 +133,13 @@ func _apply_chrome_visibility() -> void:
 		log_button.visible = backlog_enabled
 	if save_button != null:
 		save_button.visible = show_save_button
-	# Auto / Skip remain visible stubs (disabled in the scene).
+	if auto_button != null:
+		auto_button.visible = show_stub_playback_buttons
+	if skip_button != null:
+		skip_button.visible = show_stub_playback_buttons
+	if quick_menu != null:
+		## Empty menu chrome must not steal clicks over combat / host UI.
+		quick_menu.mouse_filter = Control.MOUSE_FILTER_IGNORE
 
 
 func _disconnect_controller(controller: DialoguePlaybackController) -> void:

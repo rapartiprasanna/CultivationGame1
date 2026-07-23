@@ -189,6 +189,7 @@ func lock_in_turn() -> void:
 
 	_awaiting_playback = true
 	var steps: Array[CombatPlaybackStep] = resolution_engine.playback_steps.duplicate()
+	_record_last_turn_planning_hints(start_positions, steps)
 	resolution_playback_requested.emit(steps, start_positions)
 
 
@@ -466,6 +467,39 @@ func _build_global_timeline() -> void:
 		if combatant.is_alive():
 			timeline.build_for_combatant(combatant, turn_duration_seconds)
 	timeline.sort_events()
+
+
+## After resolve: store last-turn start + trail so planning can show enemy ghosts.
+func _record_last_turn_planning_hints(
+	start_positions: Dictionary,
+	steps: Array[CombatPlaybackStep]
+) -> void:
+	for combatant in combatants:
+		if not start_positions.has(combatant.combatant_id):
+			combatant.has_last_turn_ghost = false
+			combatant.last_turn_movement_trail.clear()
+			continue
+		var start_tile: Vector2i = start_positions[combatant.combatant_id] as Vector2i
+		combatant.record_last_turn_motion(
+			start_tile,
+			extract_movement_trail(combatant.combatant_id, steps)
+		)
+
+
+static func extract_movement_trail(
+	combatant_id: String,
+	steps: Array[CombatPlaybackStep]
+) -> Array[Vector2i]:
+	var trail: Array[Vector2i] = []
+	for step in steps:
+		if step == null or step.combatant_id != combatant_id:
+			continue
+		if (
+			step.kind == CombatEnums.PlaybackStepKind.MOVE
+			or step.kind == CombatEnums.PlaybackStepKind.BLINK
+		):
+			trail.append(step.tile)
+	return trail
 
 
 func _finalize_turn() -> void:

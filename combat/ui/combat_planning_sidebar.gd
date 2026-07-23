@@ -9,6 +9,7 @@ signal clear_pressed
 signal lock_in_pressed
 signal retreat_pressed
 signal default_mode_changed(mode: CombatEnums.DefaultMode)
+signal threat_rings_toggled(enabled: bool)
 
 
 @onready var phase_label: Label = %PhaseLabel
@@ -19,6 +20,7 @@ signal default_mode_changed(mode: CombatEnums.DefaultMode)
 @onready var queue_list: ItemList = %QueueList
 @onready var palette_box: VBoxContainer = %PaletteBox
 @onready var mode_option: OptionButton = %ModeOption
+@onready var threat_ring_toggle: CheckButton = %ThreatRingToggle
 @onready var undo_button: Button = %UndoButton
 @onready var clear_button: Button = %ClearButton
 @onready var lock_in_button: Button = %LockInButton
@@ -37,10 +39,15 @@ func _ready() -> void:
 	mode_option.add_item("Aggressive", CombatEnums.DefaultMode.AGGRESSIVE)
 	mode_option.select(0)
 	mode_option.item_selected.connect(_on_mode_option_selected)
+	threat_ring_toggle.toggled.connect(_on_threat_ring_toggled)
 	undo_button.pressed.connect(func() -> void: undo_pressed.emit())
 	clear_button.pressed.connect(func() -> void: clear_pressed.emit())
 	lock_in_button.pressed.connect(func() -> void: lock_in_pressed.emit())
 	retreat_button.pressed.connect(func() -> void: retreat_pressed.emit())
+
+
+func are_threat_rings_enabled() -> bool:
+	return threat_ring_toggle.button_pressed
 
 
 func setup_palette(actions: Array[CombatAction]) -> void:
@@ -153,8 +160,9 @@ func _apply_planning_enabled() -> void:
 	clear_button.disabled = not enabled
 	lock_in_button.disabled = not enabled or not _lock_in_allowed
 	mode_option.disabled = not enabled
+	## Threat overlay is informational — keep toggle usable even while resolving.
+	threat_ring_toggle.disabled = false
 	retreat_button.disabled = _input_blocked
-
 
 
 func _on_action_pressed(action_id: String) -> void:
@@ -164,3 +172,7 @@ func _on_action_pressed(action_id: String) -> void:
 func _on_mode_option_selected(index: int) -> void:
 	var mode := mode_option.get_item_id(index) as CombatEnums.DefaultMode
 	default_mode_changed.emit(mode)
+
+
+func _on_threat_ring_toggled(enabled: bool) -> void:
+	threat_rings_toggled.emit(enabled)
