@@ -10,6 +10,7 @@ const GAP := 2
 const COLOR_TILE_A := Color(0.42, 0.38, 0.32, 1.0)
 const COLOR_TILE_B := Color(0.28, 0.25, 0.22, 1.0)
 const COLOR_GRID_BORDER := Color(0.65, 0.58, 0.45, 1.0)
+const COLOR_GRID_BORDER_DIM := Color(0.65, 0.58, 0.45, 0.28)
 const COLOR_TRAIL := Color(0.72, 0.38, 0.28, 1.0)
 const COLOR_THREAT := Color(0.78, 0.22, 0.28, 1.0)
 const COLOR_GHOST_BADGE := Color(0.65, 0.2, 0.18, 0.35)
@@ -23,6 +24,8 @@ var _trail_tiles: Dictionary = {}
 var _threat_tiles: Dictionary = {}
 var _unit_markers: Dictionary = {}
 var _ghost_markers: Dictionary = {}
+## Dim outer border during resolution playback so motion reads over the planning grid.
+var _resolution_phase: bool = false
 
 
 func _ready() -> void:
@@ -39,7 +42,15 @@ func _draw() -> void:
 		grid_size.x * (TILE_SIZE + GAP) - GAP,
 		grid_size.y * (TILE_SIZE + GAP) - GAP
 	)
-	draw_rect(Rect2(Vector2(-2, -2), board_size + Vector2(4, 4)), COLOR_GRID_BORDER, false, 2.0)
+	var border := COLOR_GRID_BORDER_DIM if _resolution_phase else COLOR_GRID_BORDER
+	draw_rect(Rect2(Vector2(-2, -2), board_size + Vector2(4, 4)), border, false, 2.0)
+
+
+func set_resolution_phase(active: bool) -> void:
+	if _resolution_phase == active:
+		return
+	_resolution_phase = active
+	queue_redraw()
 
 
 func _build_tiles() -> void:

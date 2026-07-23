@@ -3,7 +3,7 @@ extends RefCounted
 
 ## Disk I/O for global meta + per-slot run saves under user://
 
-const SAVE_VERSION := 3
+const SAVE_VERSION := 4
 const SLOT_COUNT := 3
 const GLOBAL_META_PATH := "user://global_meta.json"
 const SAVES_DIR := "user://saves"
@@ -30,16 +30,29 @@ static func load_global_meta() -> Dictionary:
 	if typeof(parsed) != TYPE_DICTIONARY:
 		return _default_global_meta()
 	var data: Dictionary = parsed
+	var chronicle_raw: Variant = data.get("player_chronicle", {})
+	var settings_raw: Variant = data.get("settings", {})
 	return {
-		"player_chronicle": data.get("player_chronicle", {}),
+		"player_chronicle": chronicle_raw if typeof(chronicle_raw) == TYPE_DICTIONARY else {},
+		"settings": settings_raw if typeof(settings_raw) == TYPE_DICTIONARY else {},
 	}
 
 
-static func save_global_meta(chronicle: PlayerChronicle) -> bool:
-	var payload := {
+## Builds the global meta JSON payload. Always includes both chronicle and settings
+## so chronicle-only writes cannot wipe prefs.
+static func build_global_meta_payload(
+	chronicle: PlayerChronicle,
+	settings: SettingsPrefs
+) -> Dictionary:
+	var prefs := settings if settings != null else SettingsPrefs.create_default()
+	return {
 		"player_chronicle": chronicle.to_dict() if chronicle != null else {},
+		"settings": prefs.to_dict(),
 	}
-	return _write_json(GLOBAL_META_PATH, payload)
+
+
+static func save_global_meta(chronicle: PlayerChronicle, settings: SettingsPrefs) -> bool:
+	return _write_json(GLOBAL_META_PATH, build_global_meta_payload(chronicle, settings))
 
 
 static func slot_exists(slot_index: int) -> bool:
@@ -120,6 +133,9 @@ static func migrate(data: Dictionary) -> Dictionary:
 	if version < 3:
 		data = _migrate_v2_to_v3(data)
 		version = 3
+	if version < 4:
+		data = _migrate_v3_to_v4(data)
+		version = 4
 	data["version"] = version
 	return data
 
@@ -157,6 +173,7 @@ static func is_valid_slot(slot_index: int) -> bool:
 static func _default_global_meta() -> Dictionary:
 	return {
 		"player_chronicle": {},
+		"settings": SettingsPrefs.create_default().to_dict(),
 	}
 
 
@@ -185,6 +202,8 @@ static func _profile_to_dict(profile: PlayerProfile) -> Dictionary:
 		"willpower": profile.willpower,
 		"karma": profile.karma,
 		"escort_disciple_affection": profile.escort_disciple_affection,
+		"spirit_stones": profile.spirit_stones,
+		"inventory": profile.inventory.duplicate(true),
 	}
 
 
@@ -208,9 +227,38 @@ static func _profile_from_dict(data: Dictionary) -> PlayerProfile:
 	profile.escort_disciple_affection = int(
 		data.get("escort_disciple_affection", defaults.escort_disciple_affection)
 	)
+	profile.spirit_stones = maxi(0, int(data.get("spirit_stones", defaults.spirit_stones)))
+	profile.inventory = _inventory_from_dict(data.get("inventory", {}))
 	profile.current_health = clampi(profile.current_health, 0, profile.max_health)
 	profile.current_qi = clampi(profile.current_qi, 0, profile.qi_capacity)
 	return profile
+
+
+static func _inventory_from_dict(raw: Variant) -> Dictionary:
+	var result: Dictionary = {}
+	if typeof(raw) != TYPE_DICTIONARY:
+		return result
+	for key in raw.keys():
+		var item_id := str(key)
+		if item_id.is_empty():
+			continue
+		var count := maxi(0, int(raw[key]))
+		if count > 0:
+			result[item_id] = count
+	return result
+
+
+static func _migrate_v3_to_v4(data: Dictionary) -> Dictionary:
+	## Shop + inventory (C6): older saves get starting spirit stones and empty bags.
+	var profile_data: Variant = data.get("player_profile", {})
+	if typeof(profile_data) != TYPE_DICTIONARY:
+		profile_data = {}
+	if not profile_data.has("spirit_stones"):
+		profile_data["spirit_stones"] = 50
+	if not profile_data.has("inventory"):
+		profile_data["inventory"] = {}
+	data["player_profile"] = profile_data
+	return data
 
 
 static func _migrate_v2_to_v3(data: Dictionary) -> Dictionary:

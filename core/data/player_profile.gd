@@ -31,6 +31,48 @@ extends Resource
 ## Stub affection metric for the junior disciple (relationship system is Phase D).
 @export var escort_disciple_affection: int = 0
 
+# --- Economy / inventory (Phase C6) ---
+## Soft currency spent at Market Path / shop overlays.
+@export var spirit_stones: int = 50
+## item_id -> owned count. Definitions live in ShopCatalog / ItemData.
+@export var inventory: Dictionary = {}
+
+
+func get_item_count(item_id: String) -> int:
+	if item_id.is_empty() or not inventory.has(item_id):
+		return 0
+	return maxi(0, int(inventory[item_id]))
+
+
+func add_item(item_id: String, amount: int = 1) -> void:
+	if item_id.is_empty() or amount <= 0:
+		return
+	inventory[item_id] = get_item_count(item_id) + amount
+
+
+func remove_item(item_id: String, amount: int = 1) -> bool:
+	if item_id.is_empty() or amount <= 0:
+		return false
+	var owned := get_item_count(item_id)
+	if owned < amount:
+		return false
+	var remaining := owned - amount
+	if remaining <= 0:
+		inventory.erase(item_id)
+	else:
+		inventory[item_id] = remaining
+	return true
+
+
+func list_inventory_ids() -> Array[String]:
+	var ids: Array[String] = []
+	for key in inventory.keys():
+		var item_id := str(key)
+		if get_item_count(item_id) > 0:
+			ids.append(item_id)
+	ids.sort()
+	return ids
+
 
 static func create_default() -> PlayerProfile:
 	var profile := PlayerProfile.new()
@@ -49,4 +91,6 @@ static func create_default() -> PlayerProfile:
 	profile.willpower = 8
 	profile.karma = 0
 	profile.escort_disciple_affection = 0
+	profile.spirit_stones = 50
+	profile.inventory = {}
 	return profile

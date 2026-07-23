@@ -67,6 +67,9 @@ func play(
 		if grid_view != null:
 			grid_view.set_unit_tile(str(combatant_id), start_positions[combatant_id] as Vector2i)
 
+	if grid_view != null:
+		grid_view.set_resolution_phase(true)
+
 	var step_index := 0
 	while step_index < steps.size():
 		if _cancel_requested:
@@ -93,6 +96,8 @@ func play(
 		step_boundary.emit()
 		step_index += 1
 
+	if grid_view != null:
+		grid_view.set_resolution_phase(false)
 	_playing = false
 	playback_finished.emit()
 

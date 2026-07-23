@@ -33,19 +33,41 @@ layout_mode = 2
 text = "Settings"
 horizontal_alignment = 1
 
-[node name="BodyLabel" type="Label" parent="MarginContainer/VBoxContainer"]
+[node name="VolumeRow" type="VBoxContainer" parent="MarginContainer/VBoxContainer"]
 layout_mode = 2
-text = "Audio, display, and gameplay options will be configured here."
-autowrap_mode = 2
+theme_override_constants/separation = 4
 
-[node name="PlaceholderLabel" type="Label" parent="MarginContainer/VBoxContainer"]
+[node name="VolumeHeader" type="HBoxContainer" parent="MarginContainer/VBoxContainer/VolumeRow"]
 layout_mode = 2
-text = "Demo placeholder — settings are not persisted yet."
-autowrap_mode = 2
+
+[node name="VolumeCaption" type="Label" parent="MarginContainer/VBoxContainer/VolumeRow/VolumeHeader"]
+layout_mode = 2
+size_flags_horizontal = 3
+text = "Master Volume"
+
+[node name="VolumeValueLabel" type="Label" parent="MarginContainer/VBoxContainer/VolumeRow/VolumeHeader"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "100%"
+
+[node name="VolumeSlider" type="HSlider" parent="MarginContainer/VBoxContainer/VolumeRow"]
+unique_name_in_owner = true
+layout_mode = 2
+min_value = 0.0
+max_value = 1.0
+step = 0.01
+value = 1.0
+
+[node name="FullscreenCheck" type="CheckButton" parent="MarginContainer/VBoxContainer"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "Fullscreen"
 
 [node name="CloseButton" type="Button" parent="MarginContainer/VBoxContainer"]
 unique_name_in_owner = true
 layout_mode = 2
 text = "Close"
 
+[connection signal="value_changed" from="MarginContainer/VBoxContainer/VolumeRow/VolumeSlider" to="." method="_on_volume_slider_value_changed"]
+[connection signal="toggled" from="MarginContainer/VBoxContainer/FullscreenCheck" to="." method="_on_fullscreen_check_toggled"]
 [connection signal="pressed" from="MarginContainer/VBoxContainer/CloseButton" to="." method="_on_close_button_pressed"]

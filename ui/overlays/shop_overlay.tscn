@@ -9,10 +9,10 @@ anchor_left = 0.5
 anchor_top = 0.5
 anchor_right = 0.5
 anchor_bottom = 0.5
-offset_left = -240.0
-offset_top = -170.0
-offset_right = 240.0
-offset_bottom = 170.0
+offset_left = -300.0
+offset_top = -260.0
+offset_right = 300.0
+offset_bottom = 260.0
 grow_horizontal = 2
 grow_vertical = 2
 script = ExtResource("1_shop")
@@ -26,22 +26,36 @@ theme_override_constants/margin_bottom = 20
 
 [node name="VBoxContainer" type="VBoxContainer" parent="MarginContainer"]
 layout_mode = 2
-theme_override_constants/separation = 12
+theme_override_constants/separation = 10
 
 [node name="TitleLabel" type="Label" parent="MarginContainer/VBoxContainer"]
+unique_name_in_owner = true
 layout_mode = 2
-text = "Shop"
+text = "Traveling Merchant"
 horizontal_alignment = 1
 
-[node name="BodyLabel" type="Label" parent="MarginContainer/VBoxContainer"]
+[node name="CurrencyLabel" type="Label" parent="MarginContainer/VBoxContainer"]
+unique_name_in_owner = true
 layout_mode = 2
-text = "Traveling merchants and sect inventory will appear here."
+text = "Spirit Stones: 50"
+horizontal_alignment = 1
+
+[node name="StatusLabel" type="Label" parent="MarginContainer/VBoxContainer"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "Tap Buy to add an item to your inventory. Use items from Profile."
 autowrap_mode = 2
 
-[node name="PlaceholderLabel" type="Label" parent="MarginContainer/VBoxContainer"]
+[node name="StockScroll" type="ScrollContainer" parent="MarginContainer/VBoxContainer"]
+custom_minimum_size = Vector2(0, 280)
 layout_mode = 2
-text = "Demo placeholder — item resources and inventory hooks are not wired yet."
-autowrap_mode = 2
+size_flags_vertical = 3
+
+[node name="StockList" type="VBoxContainer" parent="MarginContainer/VBoxContainer/StockScroll"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_constants/separation = 10
 
 [node name="CloseButton" type="Button" parent="MarginContainer/VBoxContainer"]
 unique_name_in_owner = true

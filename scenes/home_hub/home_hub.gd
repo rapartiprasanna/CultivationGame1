@@ -68,7 +68,10 @@ func _on_hotspot_pressed(location: HubLocationData) -> void:
 			GameStateManager.start_combat(location.narrative_trigger_id)
 		GameEnums.HubContentType.SHOP:
 			_hide_panels()
-			shop_overlay.show_overlay()
+			var shop_id := location.narrative_trigger_id
+			if shop_id.is_empty():
+				shop_id = "market_visit"
+			shop_overlay.show_overlay(shop_id)
 		GameEnums.HubContentType.SECLUSION:
 			GameStateManager.commit_seclusion(location)
 			GameStateManager.start_dialogue(location.narrative_trigger_id)

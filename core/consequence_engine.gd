@@ -55,6 +55,9 @@ static func apply(consequence: DialogueConsequence) -> void:
 			profile.escort_disciple_affection + consequence.escort_disciple_affection_delta
 		)
 
+	if consequence.spirit_stones_delta != 0:
+		profile.spirit_stones = maxi(0, profile.spirit_stones + consequence.spirit_stones_delta)
+
 	for flag_name in consequence.set_flags:
 		GameStateManager.set_progression_flag(flag_name, true)
 

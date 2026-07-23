@@ -15,6 +15,7 @@ Practical recipes for growing the demo. Content is authored in **GDScript catalo
 | Dialogue / choices / rewards | `core/data/dialogue_catalog.gd` |
 | Speakers / portraits | `core/data/portrait_catalog.gd` (+ art under `assets/art/portraits/`) |
 | Hub hotspots | `core/data/hub_location_catalog.gd` |
+| Shop stock / items | `core/data/shop_catalog.gd` (`ItemData`) |
 | Combat kits / enemies / interludes | `combat/data/encounter_catalog.gd` |
 | Technique definitions | `combat/data/action_library.gd` (runtime; keep `.tres` in sync if you use them) |
 | Player stats shape | `core/data/player_profile.gd` + `core/consequence_engine.gd` + save payload |
@@ -91,11 +92,13 @@ These are still hand-authored flat ints for the demo. `CultivationScaler` (`core
 | `player_name` / `display_name` | Intro name; `[playerName]` |
 | `karma` | Dialogue + combat win reward |
 | `escort_disciple_affection` | Stub counter (Phase D relationship system) |
+| `spirit_stones` | Soft currency (Market Path / shop) |
+| `inventory` | `item_id → count` (definitions in `ShopCatalog`) |
 
 ### Manually (editor / debug)
 
 - Change defaults in `PlayerProfile.create_default()`, or tweak after load in the debugger.
-- Profile UI: hub overlay `ui/overlays/player_profile_panel.*` (health, qi, swiftness, might, physique, karma).
+- Profile UI: hub overlay `ui/overlays/player_profile_panel.*` (health, qi, stats, karma, spirit stones, inventory Use).
 
 ### Through gameplay (preferred)
 
@@ -207,13 +210,25 @@ Do **not** navigate to the dialogue scene (that destroys the arena). Add a `Comb
 |------|---------|
 | `DIALOGUE` | `GameStateManager.start_dialogue(trigger_id)` |
 | `COMBAT` | `GameStateManager.start_combat(encounter_id)` |
-| `SHOP` | Opens shop overlay (**stub stock/buy flow**) |
+| `SHOP` | Opens shop overlay (`ShopCatalog` stock + `ShopService.buy`) |
 
 **Example gated combat:** Outer Slope unlocks after flag `trained_morning_drills` (set by Training Grounds dialogue).
 
 **Hub vs intro:** hotspots only matter after flag `arrived_at_sect`. New saves start at `intro_departure`, not the hub.
 
-> **Not built yet — update later:** calendar time costs per location (Training Grounds = 1 day designed; Elder = instant), hub map scroll, real Market Path shopping.
+> **Phase D later:** hub map scroll / surroundings. Calendar day costs for combat/shop locations remain TBD.
+
+---
+
+## 4b. Shop items (C6)
+
+1. Add a factory in `core/data/shop_catalog.gd` (`_healing_pill`-style) returning `ItemData`.
+2. Fields: `id`, `display_name`, `description`, `price` (spirit stones), optional `heal_hp` / `restore_qi` / permanent `*_delta` stats, `max_stack`.
+3. Append to `get_demo_market_stock()`.
+4. Players buy at Market Path (or main-menu Shop during an active run); use from Profile overlay via `ShopService.use_item`.
+5. Grant currency with `DialogueConsequence.spirit_stones_delta` or combat win (`spirit_stones_reward` on `CombatReceipt`).
+
+Starting stones default to **50** (`PlayerProfile.create_default` / save migrate v3→v4).
 
 ---
 
@@ -381,7 +396,7 @@ Update this document when any of these ship:
 | Combat resolution playback | C5/C5b.5 | ✅ Side-channel replay, pause API, sliding movement, and procedural technique VFX are documented above |
 | Dialogue UI hierarchy shell | C2b | ✅ Tree + thin-view rules in `dialogue_ui_hierarchy.md`; authoring note under Mental model; smoke `tests/dialogue/dialogue_c2b_smoke_test.gd` |
 | Working Auto / Skip / Save-from-dialogue; multi-slot portraits; per-script backgrounds | Phase D (after C2b) | How to enable QuickMenu features; `DialogueLine` portrait slot; background keys |
-| Shop + inventory | C6 | Items, buy flow, Market Path stock |
+| Shop + inventory | C6 | ✅ `ShopCatalog` / `ItemData` / `ShopService`; authoring in §4b; seed `tests/shop/shop_inventory_seed_test.gd` |
 | Settings persistence | C7 | — (rarely content-facing) |
 | Technique learning / mastery / qi cost | Phase D | Grant/learn from choices, kit persistence |
 | NPC relationships / dating | Phase D | Affection beyond stub → romance beats |

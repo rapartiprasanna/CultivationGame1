@@ -9,10 +9,10 @@ anchor_left = 0.5
 anchor_top = 0.5
 anchor_right = 0.5
 anchor_bottom = 0.5
-offset_left = -220.0
-offset_top = -220.0
-offset_right = 220.0
-offset_bottom = 220.0
+offset_left = -240.0
+offset_top = -280.0
+offset_right = 240.0
+offset_bottom = 280.0
 grow_horizontal = 2
 grow_vertical = 2
 script = ExtResource("1_profile")
@@ -123,6 +123,40 @@ text = "Karma"
 unique_name_in_owner = true
 layout_mode = 2
 text = "0"
+
+[node name="SpiritStonesRow" type="HBoxContainer" parent="MarginContainer/VBoxContainer"]
+layout_mode = 2
+
+[node name="SpiritStonesCaption" type="Label" parent="MarginContainer/VBoxContainer/SpiritStonesRow"]
+layout_mode = 2
+size_flags_horizontal = 3
+text = "Spirit Stones"
+
+[node name="SpiritStonesValue" type="Label" parent="MarginContainer/VBoxContainer/SpiritStonesRow"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "50"
+
+[node name="InventoryCaption" type="Label" parent="MarginContainer/VBoxContainer"]
+layout_mode = 2
+text = "Inventory"
+
+[node name="InventoryStatusLabel" type="Label" parent="MarginContainer/VBoxContainer"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "Inventory is empty. Visit Market Path to buy goods."
+autowrap_mode = 2
+
+[node name="InventoryScroll" type="ScrollContainer" parent="MarginContainer/VBoxContainer"]
+custom_minimum_size = Vector2(0, 110)
+layout_mode = 2
+size_flags_vertical = 3
+
+[node name="InventoryList" type="VBoxContainer" parent="MarginContainer/VBoxContainer/InventoryScroll"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_constants/separation = 6
 
 [node name="CloseButton" type="Button" parent="MarginContainer/VBoxContainer"]
 unique_name_in_owner = true

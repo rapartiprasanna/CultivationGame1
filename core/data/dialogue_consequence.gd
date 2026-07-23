@@ -15,6 +15,7 @@ extends Resource
 @export var soul_force_delta: int = 0
 @export var willpower_delta: int = 0
 @export var escort_disciple_affection_delta: int = 0
+@export var spirit_stones_delta: int = 0
 @export var set_flags: PackedStringArray = []
 @export var clear_flags: PackedStringArray = []
 ## If non-empty, combat starts after the current dialogue finishes.
@@ -38,6 +39,7 @@ func is_empty() -> bool:
 		and soul_force_delta == 0
 		and willpower_delta == 0
 		and escort_disciple_affection_delta == 0
+		and spirit_stones_delta == 0
 		and set_flags.is_empty()
 		and clear_flags.is_empty()
 		and start_combat_encounter_id.is_empty()

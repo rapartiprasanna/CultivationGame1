@@ -588,12 +588,14 @@ func _return_with_receipt(player_won: bool) -> void:
 	var hp_remaining: int = player.current_health if player != null else 0
 	var hp_max: int = player.max_health if player != null else 0
 	var karma_reward: int = 5 if player_won else 0
+	var spirit_stones_reward: int = 8 if player_won else 0
 
 	var receipt: CombatReceipt = CombatReceipt.create(
 		_encounter_id if not _encounter_id.is_empty() else GameStateManager.active_encounter_id,
 		player_won,
 		hp_remaining,
 		hp_max,
-		karma_reward
+		karma_reward,
+		spirit_stones_reward
 	)
 	GameStateManager.finish_combat(receipt)

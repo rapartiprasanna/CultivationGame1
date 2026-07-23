@@ -65,6 +65,12 @@ Condensed roadmap from design sessions. **Combat mechanics detail** is in `syste
 - [x] **C5b.1–C5b.5 combat polish foundation** — repriced major actions; live BFS movement intents preserve simultaneous collision rules; consecutive MOVE steps batch into constant-speed paths and concurrent movers animate together; procedural technique VFX replay from side-channel steps.
 - [x] **C5b.6 planning readability** — enemy last-turn start ghosts + faded movement trails; sidebar melee threat-ring toggle; honest `MISS_WHIFF` VFX + empty-air log lines (from C5b.5 wiring).
 
+### Phase C6 — Shop + inventory ✅
+- [x] **`ItemData` + `ShopCatalog`** — healing pill, qi pill, iron body tonic, spirit ink (Market Path / main-menu stock).
+- [x] **`PlayerProfile.spirit_stones` + `inventory`** — buy via `ShopService`; use consumables/tonics from Profile overlay.
+- [x] **Save v4** — `SaveService.migrate` v3→v4 defaults 50 stones + empty bag; combat wins grant spirit stones.
+- [x] Headless seed: `tests/shop/shop_inventory_seed_test.gd`.
+
 ### Phase C4 — Calendar / Chronicle demo slice
 - [x] **`RunCalendarState`** (`core/data/run_calendar_state.gd`) — per-slot `current_day`, `activity_log`, `consumed_event_ids`; persisted via `SaveService` (`SAVE_VERSION` bumped 2→3, `migrate` v2→v3 defaults old saves to day 1 / empty log).
 - [x] **`MasterChronicleEvent` + `MasterChronicle`** (`core/data/master_chronicle_event.gd`, `core/data/master_chronicle.gd`) — one demo event: `instructor_night_visit` at `training_grounds`, trigger window day 2–6, duration 1, type `SIDE_STORY`, hooks `training_grounds_night_visit` dialogue.
@@ -89,9 +95,9 @@ Condensed roadmap from design sessions. **Combat mechanics detail** is in `syste
 | Display / window | ✅ 1280×720 + stretch (`canvas_items` / `expand`); tweak in Project Settings → Display → Window |
 | NPC AoE policy | Fields set; beam AI not queued yet (no NPC beam in demo kit AI) |
 | **Combat polish (C5b)** | ✅ C5b.1–C5b.6 complete; next is the 1v1/1v2 exit playtest |
-| Settings / Shop | Placeholder text only |
+| Settings / Shop | ✅ C6 shop stock + buy/use; ✅ C7 Master volume + Fullscreen in global meta |
 | Chronicle Calendar | ✅ C4: real `RunCalendarState` clock, `ActivityResolver` look-ahead collapse, `MasterChronicle`/`PlayerChronicle`-backed UI; village hubs/travel/forced mains remain Phase D |
-| **Save system** | ✅ File Select: 3 always-visible files on main menu; active-file autosave; no hub picker; delete deferred |
+| **Save system** | ✅ File Select: 3 always-visible files on main menu; active-file autosave; inventory in slot payload (v4); no hub picker; delete deferred |
 | Hub art | ✅ `assets/art/hub/sect_mountain.png` full-bleed; hotspots anchored to landmarks |
 | **Hub map scroll** | ❌ Planned — omnidirectional pan so the hub feels like a map (world around the mountain); see Phase D / Hub scroll note |
 | Portraits | 🟡 Partial art: `instructor1`, `sect_elder_wise`, `sect_elder_stern` via `PortraitCatalog`; intro cast uses color stubs. **C2b** L/C/R slots scaffolded; demo drives **Center** only |
@@ -232,7 +238,7 @@ Not the full wall-clock scrub — just enough motion to sell the timeline model:
 - [x] `CombatResolutionPlayback` batches consecutive MOVE steps per combatant into one linear, constant-speed multi-tile path tween (no per-tile stop-start).
 - [x] Same-timestamp movers begin concurrently; later starters are staggered by recorded timestamp rank, while each combatant's consecutive path remains continuous. Swaps/chains no longer replay one marker at a time.
 - [x] Playback steps retain their resolver timeline timestamps for diagnostics and future wall-clock alignment.
-- [ ] Optional feel: dim tile borders during the resolution phase.
+- [x] Optional feel: dim tile borders during the resolution phase (`CombatGridView.set_resolution_phase` toggled by playback).
 
 **C5b.5 Procedural technique VFX (M) ✅** — no sprite sheets; color/size parameterized per technique.
 - [x] New `PlaybackStepKind`s: `ATTACK_SWING`, `HIT_IMPACT`, `BEAM_LINE`, `MISS_WHIFF`; emitted from `_resolve_simultaneous_damage` / beam pulse / miss paths.
@@ -249,12 +255,26 @@ Not the full wall-clock scrub — just enough motion to sell the timeline model:
 
 **Exit checkpoint:** playtest 1v1 + 1v2 after C5b. Planning feels great → evaluate Direction 2 upgrade (`combat-directions.md` §4). Still feels like homework → re-read archived Directions 3/4 before authoring more techniques.
 
-#### C6. Shop + inventory (was step 11 — demoted behind loop-critical work)
-- [ ] Item resources + inventory on `PlayerProfile` (or dedicated inventory state)
-- [ ] Wire Market Path / Shop overlay to real stock + buy flow
-- [ ] Persist inventory in save slot payload (bump `SAVE_VERSION`, see C7-infra)
+**Direction 2 spike (§4.9 step 1) 🟡** — disconnected continuous-sim skeleton (not production):
+- [x] `CombatContinuousSimEngine` (`combat/core/combat_continuous_sim_engine.gd`) — fixed-dt loop (60 ticks / 3 s), per-fighter cursors, float Walk/`GO_TO_TILE`, sample stream; pure RefCounted; **not** wired into `CombatTurnManager`.
+- [x] Headless seed: `tests/combat/combat_continuous_sim_seed_test.gd`.
+- [ ] Later migration steps (§4.9 2–6): steering/separation, damage radii, blocks/interrupts, substitution, playback interpolator, swap behind TurnManager.
 
-#### C7. Settings persistence — audio/display prefs.
+#### C6. Shop + inventory (was step 11 — demoted behind loop-critical work) ✅
+- [x] Item resources + inventory on `PlayerProfile` (`ItemData`, `spirit_stones`, `inventory` dict)
+- [x] Wire Market Path / Shop overlay to real stock + buy flow (`ShopCatalog`, `ShopService`)
+- [x] Persist inventory in save slot payload (`SAVE_VERSION` 3→4, `migrate` v3→v4 defaults stones + empty bag)
+- [x] Profile overlay: spirit stones + inventory list with Use for consumables/tonics
+- [x] Combat win grants spirit stones (`CombatReceipt.spirit_stones_reward`); dialogue can grant via `spirit_stones_delta`
+- [x] Headless seed: `tests/shop/shop_inventory_seed_test.gd`
+
+#### C7. Settings persistence — audio/display prefs ✅
+- [x] `SettingsPrefs` (`core/data/settings_prefs.gd`) — `master_volume` (0–1) + `fullscreen`
+- [x] Persist in `user://global_meta.json` alongside `player_chronicle` (`SaveService.build_global_meta_payload` / `save_global_meta(chronicle, settings)`); chronicle writes never wipe prefs
+- [x] `GameStateManager` loads + applies on boot (`AudioServer` Master bus + `DisplayServer` window mode); overlay commits via `apply_and_save_settings`
+- [x] Settings overlay: Master volume slider + Fullscreen check (main menu + hub)
+- [x] Headless seed: `tests/settings/settings_prefs_seed_test.gd`
+- Deferred: separate music/SFX buses, vsync, resolution list, keybinds
 
 #### C-infra (anytime, cheap): save migration scaffold
 - [x] `SaveService.migrate(data: Dictionary) -> Dictionary` keyed on `version`; identity for v1. All future payload additions (inventory, calendar state) go through it.
@@ -416,20 +436,20 @@ Reference `system-prompt.md` §6.
 
 ## Next Session Starter Tasks
 
-Pick up from **Phase C, C5b exit checkpoint** unless directed otherwise. Combat outranks shop + inventory (decision 2026-07-16; see `combat-directions.md`):
+Phase C demo loop (C1–C7) is built. Pick up from:
 
 ```
-1. C5b exit-checkpoint playtest — 1v1 + 1v2 (Mountain Gate + Outer Slope)
-2. If planning feels great → evaluate Direction 2; else re-read archived Directions 3/4
-3. Then C6 shop + inventory → C7 settings
+1. Manual C5b exit playtest (1v1 Mountain Gate + 1v2 Outer Slope) — decide whether Direction 2 continues
+2. Direction 2 §4.9 step 2 (steering + separation on the spike engine) OR NPC beam AI (friendly_fire_policy)
+3. Optional Phase D feel: hub map scroll light pan, or second day-costing hub activity
 ```
 
 **Key files to open:**
-- `combat/ui/combat_grid_view.gd`, `combat/scenes/combat_arena.gd`, `combat/ui/combat_planning_sidebar.gd` (C5b.6 ghosts / trails / threat rings)
-- `combat/data/combatant_state.gd`, `combat/core/combat_turn_manager.gd` (last-turn motion recording)
-- `docs/manifest/combat-directions.md` (decision record; Direction 2 upgrade spec)
+- `combat/core/combat_continuous_sim_engine.gd` + `docs/manifest/combat-directions.md` §4
+- `combat/core/combat_turn_manager.gd` (NPC beam AI, if chosen)
+- `docs/manifest/implementation-plan.md` (Phase D / Direction 2)
 
-Then proceed C6 (shop) → C7 (settings).
+Settings (C7) + shop (C6) are live. Direction 2 spike is disconnected — production combat still uses the tile resolver.
 
 ---
 
@@ -474,7 +494,7 @@ Reference `system-prompt.md` §4.11 for algorithm.
 | `meditation_chamber` | Seclusion cutscene (`seclusion_meditation`) + stat bump | **3 days** (no event scan) | ✅ C4 |
 | `mountain_gate` | 1v1 combat encounter + receipt | 0 (TBD with calendar) | ✅ |
 | `outer_slope` | 1v2 combat encounter + receipt | 0 (TBD with calendar) | ✅ |
-| `market_path` | Shop overlay | 0 (TBD with calendar) | 🟡 Opens stub overlay |
+| `market_path` | Shop overlay (traveling merchant stock) | 0 (TBD with calendar) | ✅ C6 |
 
 **Note:** combat tutorial lives in the intro (`intro_bandit_tutorial`). Training Grounds keeps `training_grounds_intro`. Hub unlocks after `arrived_at_sect`; new saves start at `intro_departure`.
 
@@ -486,4 +506,4 @@ Reference `system-prompt.md` §4.11 for algorithm.
 
 Copy into next chat:
 
-> **Project:** CultivationGame1 (Godot 4.6) at `~/Documents/GodotGames/cultivation-game-1`. Design docs in `docs/manifest/` (`system-prompt.md`, `architecture.md`, `implementation-plan.md`, `combat-directions.md`). Phase A–B combat, File Select, C1–C3b intro spine, deferred scene navigation (`navigate_to`), **C4 calendar/chronicle**, **C5 minimal combat resolution playback**, and **C5b.1–C5b.6 combat polish** (economy, live movement intents, sliding playback, procedural VFX, planning ghosts/trails/threat rings, honest miss feedback) are built. Next: **C5b 1v1/1v2 exit playtest**, then C6 shop + inventory and C7 settings. Phase D: hub map scroll, entrance-exam minigames, dating.
+> **Project:** CultivationGame1 (Godot 4.6) at `~/Documents/GodotGames/cultivation-game-1`. Design docs in `docs/manifest/` (`system-prompt.md`, `architecture.md`, `implementation-plan.md`, `combat-directions.md`). Phase A–B combat, File Select, C1–C3b intro spine, deferred scene navigation (`navigate_to`), **C4 calendar/chronicle**, **C5/C5b combat playback polish** (incl. dim resolution borders), **C6 shop + inventory**, and **C7 settings** (Master volume + Fullscreen in global meta) are built. Direction 2 §4.9 step 1 spike (`CombatContinuousSimEngine`) exists but is **not** wired into production. Next: C5b exit playtest → Direction 2 step 2 or NPC beam AI; Phase D hub map scroll / dating / exam minigames.

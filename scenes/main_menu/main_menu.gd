@@ -23,7 +23,7 @@ func _on_settings_button_pressed() -> void:
 
 func _on_shop_button_pressed() -> void:
 	settings_overlay.hide_overlay()
-	shop_overlay.show_overlay()
+	shop_overlay.show_overlay("main_menu")
 
 
 func _on_quit_button_pressed() -> void:

@@ -18,6 +18,8 @@ const ARRIVED_AT_SECT_FLAG := "arrived_at_sect"
 var current_scene: GameEnums.GameScene = GameEnums.GameScene.MAIN_MENU
 var player_profile: PlayerProfile
 var player_chronicle: PlayerChronicle = PlayerChronicle.new()
+## Cross-slot audio / display prefs (user://global_meta.json — Phase C7).
+var settings_prefs: SettingsPrefs = SettingsPrefs.create_default()
 ## Per-slot calendar clock (system-prompt.md §6.7 "Run calendar state").
 var run_calendar: RunCalendarState = RunCalendarState.new()
 var active_save_slot: int = 0
@@ -44,6 +46,7 @@ var _queued_scene_path: String = ""
 func _ready() -> void:
 	player_profile = PlayerProfile.create_default()
 	_load_global_meta()
+	_apply_settings_prefs()
 
 
 func has_save_data() -> bool:
@@ -228,9 +231,12 @@ func finish_combat(receipt: CombatReceipt) -> void:
 
 	active_encounter_id = ""
 
-	if receipt != null and receipt.player_won and receipt.karma_reward != 0:
+	if receipt != null and receipt.player_won and (
+		receipt.karma_reward != 0 or receipt.spirit_stones_reward != 0
+	):
 		var reward := DialogueConsequence.new()
 		reward.karma_delta = receipt.karma_reward
+		reward.spirit_stones_delta = receipt.spirit_stones_reward
 		ConsequenceEngine.apply(reward)
 	elif receipt != null:
 		notify_player_profile_changed()
@@ -285,6 +291,25 @@ func _apply_queued_scene_change() -> void:
 
 func get_player_profile() -> PlayerProfile:
 	return player_profile
+
+
+func get_settings_prefs() -> SettingsPrefs:
+	return settings_prefs
+
+
+## Updates prefs, applies to AudioServer / DisplayServer, and writes global meta.
+## Safe with no save slot selected (main menu).
+func apply_and_save_settings(master_volume: float, fullscreen: bool) -> void:
+	if settings_prefs == null:
+		settings_prefs = SettingsPrefs.create_default()
+	settings_prefs.master_volume = clampf(master_volume, 0.0, 1.0)
+	settings_prefs.fullscreen = fullscreen
+	_apply_settings_prefs()
+	_persist_global_meta()
+
+
+func is_run_active() -> bool:
+	return _session_started
 
 
 func notify_player_profile_changed() -> void:
@@ -403,6 +428,32 @@ func _load_global_meta() -> void:
 	else:
 		player_chronicle = PlayerChronicle.new()
 
+	var settings_data: Variant = meta.get("settings", {})
+	if typeof(settings_data) == TYPE_DICTIONARY:
+		settings_prefs = SettingsPrefs.from_dict(settings_data)
+	else:
+		settings_prefs = SettingsPrefs.create_default()
+
 
 func _persist_global_meta() -> void:
-	SaveService.save_global_meta(player_chronicle)
+	SaveService.save_global_meta(player_chronicle, settings_prefs)
+
+
+func _apply_settings_prefs() -> void:
+	if settings_prefs == null:
+		settings_prefs = SettingsPrefs.create_default()
+
+	var volume := clampf(settings_prefs.master_volume, 0.0, 1.0)
+	var master_bus := AudioServer.get_bus_index("Master")
+	if master_bus >= 0:
+		if volume <= 0.0001:
+			AudioServer.set_bus_mute(master_bus, true)
+			AudioServer.set_bus_volume_db(master_bus, linear_to_db(0.0001))
+		else:
+			AudioServer.set_bus_mute(master_bus, false)
+			AudioServer.set_bus_volume_db(master_bus, linear_to_db(volume))
+
+	if settings_prefs.fullscreen:
+		DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_FULLSCREEN)
+	else:
+		DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_WINDOWED)

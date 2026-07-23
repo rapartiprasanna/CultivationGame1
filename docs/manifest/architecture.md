@@ -27,7 +27,7 @@ Main Menu ──File Select (3 slots)──► Intro sequence (until arrived_at_
      │                                    ├─► Mountain Gate ──► Combat + receipt
      │                                    ├─► Market Path ──► Shop overlay
      │                                    └─► Overlays: Profile / Chronicle / Settings
-     └── Settings / Shop overlays (stubs)
+     └── Settings (C7 prefs) / Shop overlay (C6 stock + buy)
 ```
 
 **Intro routing (C3/C3b ✅):** new / mid-intro files route to `intro_departure`; hub unlocks only after `arrived_at_sect`. See `implementation-plan.md` → Intro Sequence Spec.
@@ -75,19 +75,22 @@ docs/
   manifest/                  # Design docs + AI context (system-prompt, roadmap, …)
 core/
   game_state_manager.gd      # Autoload: navigation, profile, flags, dialogue/combat, save/load, calendar
-  save_service.gd            # user:// JSON global meta + slot files
+  save_service.gd            # user:// JSON global meta (chronicle + settings) + slot files
   consequence_engine.gd      # Applies DialogueConsequence mutations
+  shop_service.gd            # C6: buy / use inventory mutations
   activity_resolver.gd       # C4: look-ahead collapse algorithm (§6.6)
   enums/game_enums.gd        # GameScene + HubContentType + ChronicleEventType
   dialogue/
     dialogue_playback_controller.gd  # C2: cursor / typewriter / choices (no GSM nav)
   data/
-    player_profile.gd
+    settings_prefs.gd        # C7: master_volume + fullscreen (global meta)
+    player_profile.gd        # Includes spirit_stones + inventory (C6)
     player_chronicle.gd      # Global encountered-event stub (C4: fed by commit_activity)
     run_calendar_state.gd    # C4: per-slot day / activity log / consumed event ids
     master_chronicle_event.gd / master_chronicle.gd  # C4: timed story event catalog
     place_catalog.gd         # C4: nested place matching for event triggers
     portrait_catalog.gd      # Speaker + expression → portrait texture
+    item_data.gd / shop_catalog.gd  # C6: shop item defs + Market Path stock
     hub_location_data.gd     # content_type + required_unlock_flag + time_cost_days
     hub_location_catalog.gd
     dialogue_script.gd       # Script / Line / Choice / Consequence resources
@@ -115,6 +118,7 @@ ui/
 combat/
   data/   # actions, encounters, CombatInterludeTrigger
   core/   # TurnManager (+ checkpoints), ResolutionEngine, timeline…
+          # + CombatContinuousSimEngine (Direction 2 spike — unwired)
   ui/     # grid, sidebar, CombatInterludeController, CombatDialogueOverlay
   scenes/ # combat_arena
   enums/
@@ -146,7 +150,7 @@ combat/
 - **File Select** (`ui/overlays/save_slots_overlay.tscn` as `FileSelectPanel`): **3 always-visible files**.
   - Empty → `GameStateManager.select_file` starts a new run on that slot.
   - Occupied → loads that slot into hub.
-- **Settings / Shop** = instanced overlay scenes; toggled visible, not separate scenes.
+- **Settings** = C7 Master volume + Fullscreen (global meta); **Shop** = C6 traveling-merchant stock + buy (requires active run).
 - No New Game / Continue / “most recent” shortcut.
 
 ---
@@ -158,7 +162,7 @@ combat/
 - **Routing:**
   - `DIALOGUE` → `GameStateManager.start_dialogue(trigger_id)`
   - `COMBAT` → `GameStateManager.start_combat(encounter_id)`
-  - `SHOP` → show `ShopOverlay`
+  - `SHOP` → show `ShopOverlay` (C6: `ShopCatalog` stock + `ShopService.buy`)
 - **Persistent overlay (top-right):** Settings, Profile, Chronicle, Main Menu (no Save / slot picker).
 - **Persistence:** autosave overwrites the **active file only** (hub enter / return-to-hub / Main Menu exit).
 - **Info panel:** Location blurb; after combat, shows one-shot receipt summary.
@@ -229,7 +233,8 @@ combat/
 | Movement intents | `GO_TO_TILE` / `APPROACH_TARGET` / `RETREAT_FROM_TARGET`; committed tile budget with provisional preview path | ✅ C5b.3 |
 | Movement collision | Tick-by-tick BFS around live occupancy; simultaneous swaps/chains legal, duplicate claims wait; unused budget → float | ✅ C5b.3 |
 | Sustained beam | Duration ticks pulse damage for anyone on the line | ✅ |
-| Resolution playback | C5/C5b.4: sliding multi-tile Walk paths with concurrent movers; Blink, block/interrupt flashes, highlighted logs | ✅ |
+| Resolution playback | C5/C5b.4: sliding multi-tile Walk paths with concurrent movers; Blink, block/interrupt flashes, highlighted logs; dim grid border during replay | ✅ |
+| `CombatContinuousSimEngine` | Direction 2 §4.9 step 1 spike: fixed-dt float walk + samples; **not** wired to TurnManager | 🟡 Spike |
 | NPC beam + FF policy | Policy fields on combatants; AI still Walk/Punch only | 🟡 Partial |
 
 ---
@@ -238,7 +243,8 @@ combat/
 
 `GameStateManager` holds:
 - `player_profile: PlayerProfile`
-- `player_chronicle: PlayerChronicle` — global meta stub (encountered event ids; survives across files)
+- `player_chronicle: PlayerChronicle` — global meta (encountered event ids; survives across files)
+- `settings_prefs: SettingsPrefs` — global meta audio/display prefs (C7); applied on boot
 - `run_calendar: RunCalendarState` — per-slot day / activity log / consumed event ids (C4)
 - `active_save_slot: int` — file chosen at File Select; all mid-run writes go here
 - `current_scene: GameEnums.GameScene`
@@ -251,19 +257,19 @@ combat/
 
 **Scene routing:** `navigate_to(scene)` updates `current_scene`, emits `scene_changed`, then applies `change_scene_to_file` on the next frame (`_apply_queued_scene_change`). Multiple `navigate_to` calls in one frame coalesce to the last target.
 
-**Not yet present:** inventory, full NPC relationship system (demo has `escort_disciple_affection` stub only). Calendar clock / chronicle UI now built (C4) — village hubs, travel corridors, forced mains, and year-scale UI chrome remain Phase D per `system-prompt.md` §6.8.
+**Not yet present:** full NPC relationship system (demo has `escort_disciple_affection` stub only). Inventory + spirit stones ship with C6. Calendar clock / chronicle UI now built (C4) — village hubs, travel corridors, forced mains, and year-scale UI chrome remain Phase D per `system-prompt.md` §6.8.
 
-**Save / load (Phase C step 9b ✅):**
+**Save / load (Phase C step 9b ✅; inventory C6 ✅):**
 
 | Piece | Path / role |
 |-------|-------------|
 | `SaveService` | `user://global_meta.json` + `user://saves/slot_N.json` |
-| Slot contents | `PlayerProfile` + `progression_flags` + timestamp + `run_calendar` (C4, `SAVE_VERSION` 3) |
-| Global meta | `PlayerChronicle` only |
+| Slot contents | `PlayerProfile` (incl. `spirit_stones` + `inventory`) + `progression_flags` + timestamp + `run_calendar` (`SAVE_VERSION` 4) |
+| Global meta | `PlayerChronicle` + `SettingsPrefs` (C7 Master volume / Fullscreen) |
 | Entry UX | Main menu File Select: 3 always-visible files |
 | Empty file | New run bound to that slot (immediate write) |
 | Occupied file | Load that slot |
-| Autosave | Hub enter, return-to-hub, Main Menu exit → **active slot only** |
+| Autosave | Hub enter, return-to-hub, Main Menu exit, shop buy/use → **active slot only** |
 | Hub Save UI | Removed |
 | Delete file | Deferred past demo |
 
@@ -327,7 +333,7 @@ All overlays extend `PanelContainer`, share:
 
 `PlayerProfilePanel` subscribes to `GameStateManager.player_profile_changed` for live refresh.
 
-`ChronicleCalendarPanel` is currently a static placeholder; wire to run calendar + PlayerChronicle when Phase C calendar ships.
+`ChronicleCalendarPanel` shows run calendar past + PlayerChronicle future markers (C4).
 
 ---
 
@@ -339,10 +345,12 @@ All overlays extend `PanelContainer`, share:
 - **Combat interludes + bandit tutorial + intro plumbing/content:** ✅ C3 / C3b (art still color stubs; optional escort portraits later).
 - **Calendar / Chronicle UI wiring:** ✅ C4 — `RunCalendarState`, `MasterChronicle`, `PlaceCatalog`, `ActivityResolver`, `ChronicleCalendarPanel` all built; see Calendar / Chronicle Architecture above.
 - **Minimal combat resolution playback:** ✅ C5 — `CombatPlaybackStep` recorded by `CombatResolutionEngine`; `CombatResolutionPlayback` tweens markers / flashes blocks & interrupts / highlights log lines; `resolution_finished` deferred until replay ends (C3 interludes unchanged).
-- **Combat economy + movement intents + sliding playback + procedural VFX:** ✅ C5b.1–C5b.5 — repriced major techniques; live BFS intents preserve swaps/chains and refunds; movement playback batches paths and animates movers concurrently; attack metadata drives reusable tinted/scaled procedural effects.
-- **Shop + inventory:** Overlay is a stub; item resources / buy flow / save payload not built (Phase C step C6).
+- **Combat economy + movement intents + sliding playback + procedural VFX:** ✅ C5b.1–C5b.6 — repriced major techniques; live BFS intents; sliding concurrent paths; procedural VFX; planning ghosts/threat rings; dim resolution borders.
+- **Shop + inventory:** ✅ C6 — `ItemData` / `ShopCatalog` / `ShopService`; Market Path + main-menu Shop; Profile Use; save v4.
+- **Settings persistence:** ✅ C7 — Master volume + Fullscreen in `user://global_meta.json`; applied on boot.
+- **Direction 2 continuous sim:** 🟡 §4.9 step 1 spike only (`CombatContinuousSimEngine`); production still tile resolver.
 - **Hub omnidirectional map scroll:** Phase D.
 - **Qi cost / mastery / cooldown:** Spec only.
 - **Portrait art (partial):** Instructor + Elders wired; intro cast uses color stubs.
 - **Save file delete:** Deferred past demo.
-- **Save migration scaffold:** ✅ `SaveService.migrate` identity for v1.
+- **Save migration scaffold:** ✅ `SaveService.migrate` through v4 (inventory defaults).
