@@ -117,9 +117,10 @@ ui/
 
 combat/
   data/   # actions, encounters, CombatInterludeTrigger
-  core/   # TurnManager (+ checkpoints), ResolutionEngine, timeline…
-          # + CombatContinuousSimEngine (Direction 2 spike — unwired)
+  core/   # TurnManager (+ checkpoints), CombatContinuousSimEngine (production resolve)
+          # + CombatResolutionEngine / CombatTimeline (deprecated; archived seeds only)
   ui/     # grid, sidebar, CombatInterludeController, CombatDialogueOverlay
+          # + CombatContinuousPlayback (production replay)
   scenes/ # combat_arena
   enums/
 ```
@@ -212,9 +213,9 @@ combat/
 
 | Component | Role | Status |
 |-----------|------|--------|
-| `CombatTurnManager` | Planning, queue, NPC AI, leftover defaults, delegates resolve | ✅ |
-| `CombatResolutionEngine` | Timeline resolve: blocks, interrupts, simultaneous damage, substitutes | ✅ |
-| `CombatTimeline` | Per-fighter event schedule, block merging | ✅ Built |
+| `CombatTurnManager` | Planning, queue, NPC AI, leftover defaults; continuous resolve + playback signal | ✅ |
+| `CombatResolutionEngine` | Deprecated tile/timeline resolver — archived seeds only | 🗄️ |
+| `CombatTimeline` | Deprecated event schedule — archived with old engine | 🗄️ |
 | `DamageCalculator` | Base damage + layered mitigation (passive ratio + active block) + small RNG | ✅ Refactored |
 | `CultivationScaler` | Realm-based base stat / title scaling utility (`core/data/cultivation_scaler.gd`) | ✅ Built (not yet wired into `PlayerProfile`) |
 | `GridUtils` | Manhattan/Chebyshev, paths, beam lines | ✅ Built |
@@ -228,13 +229,14 @@ combat/
 | `CombatInterludeController` | Checkpoint pauses → overlay dialogue → resume / end | ✅ C3 |
 | `CombatDialogueOverlay` | CanvasLayer dim + embedded `DialogueTextboxView` | ✅ C3 |
 | `CombatPlaybackStep` | Structured visual beat recorded during instant resolve, including attack / impact / beam / miss metadata | ✅ C5/C5b.5 |
-| `CombatResolutionPlayback` | Replays batched Walk paths, concurrent movers, Blink, procedural technique VFX, flashes, damage floaters, and log highlights; pause API for interludes | ✅ C5/C5b.5 |
+| `CombatResolutionPlayback` | Deprecated tile-step replay — unused by arena after §4.9 step 6 | 🗄️ |
 | `CombatVfxLayer` | Asset-free overlay above the grid: slash arcs, shader beam lines, particle impacts, floaters, hit-stop + shake signal | ✅ C5b.5 |
 | Movement intents | `GO_TO_TILE` / `APPROACH_TARGET` / `RETREAT_FROM_TARGET`; committed tile budget with provisional preview path | ✅ C5b.3 |
-| Movement collision | Tick-by-tick BFS around live occupancy; simultaneous swaps/chains legal, duplicate claims wait; unused budget → float | ✅ C5b.3 |
+| Movement collision | Continuous steering + circle separation (tile BFS archived with old engine) | ✅ D2 |
 | Sustained beam | Duration ticks pulse damage for anyone on the line | ✅ |
-| Resolution playback | C5/C5b.4: sliding multi-tile Walk paths with concurrent movers; Blink, block/interrupt flashes, highlighted logs; dim grid border during replay | ✅ |
-| `CombatContinuousSimEngine` | Direction 2 §4.9 step 1 spike: fixed-dt float walk + samples; **not** wired to TurnManager | 🟡 Spike |
+| Resolution playback | Continuous sample interpolation + event VFX; dim grid border during replay | ✅ D2 |
+| `CombatContinuousSimEngine` | Direction 2 production resolve: fixed-dt steering + punch/beam/block/interrupt + Blink teleport + substitution/floating; syncs `grid_position` / optional `world_position` | ✅ |
+| `CombatContinuousPlayback` | Direction 2 production replay: interpolates sample keyframes, blink snap, fires `combat_events`, pause/`step_boundary` ↔ tick indices | ✅ |
 | NPC beam + FF policy | Policy fields on combatants; AI still Walk/Punch only | 🟡 Partial |
 
 ---
@@ -348,7 +350,7 @@ All overlays extend `PanelContainer`, share:
 - **Combat economy + movement intents + sliding playback + procedural VFX:** ✅ C5b.1–C5b.6 — repriced major techniques; live BFS intents; sliding concurrent paths; procedural VFX; planning ghosts/threat rings; dim resolution borders.
 - **Shop + inventory:** ✅ C6 — `ItemData` / `ShopCatalog` / `ShopService`; Market Path + main-menu Shop; Profile Use; save v4.
 - **Settings persistence:** ✅ C7 — Master volume + Fullscreen in `user://global_meta.json`; applied on boot.
-- **Direction 2 continuous sim:** 🟡 §4.9 step 1 spike only (`CombatContinuousSimEngine`); production still tile resolver.
+- **Direction 2 continuous sim:** ✅ §4.9 steps 1–6 — production resolve = `CombatContinuousSimEngine` behind `CombatTurnManager`; arena plays via `CombatContinuousPlayback`. Old tile engine retained unused.
 - **Hub omnidirectional map scroll:** Phase D.
 - **Qi cost / mastery / cooldown:** Spec only.
 - **Portrait art (partial):** Instructor + Elders wired; intro cast uses color stubs.

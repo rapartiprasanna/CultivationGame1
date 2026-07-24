@@ -20,6 +20,9 @@ extends Resource
 @export var willpower: int = 8
 
 @export var grid_position: Vector2i = Vector2i.ZERO
+## Optional float tile-space position (Direction 2 continuous resolve). Not persisted;
+## planning / saves use `grid_position`. Synced from sim after each resolve.
+var world_position: Vector2 = Vector2.ZERO
 @export var default_mode: CombatEnums.DefaultMode = CombatEnums.DefaultMode.DEFENSIVE
 @export var friendly_fire_policy: CombatEnums.FriendlyFirePolicy = CombatEnums.FriendlyFirePolicy.MINIMIZE
 

@@ -220,6 +220,15 @@ func set_unit_tile(combatant_id: String, tile: Vector2i) -> void:
 	marker.position = _tile_to_pixel(tile)
 
 
+## Place a living marker at float tile-space coords (Direction 2 continuous playback).
+## Uses the same stride math as `_tile_to_pixel` so integer tiles match `set_unit_tile`.
+func set_unit_world_position(combatant_id: String, tile_position: Vector2) -> void:
+	var marker: Control = _unit_markers.get(combatant_id) as Control
+	if marker == null or not is_instance_valid(marker):
+		return
+	marker.position = _tile_float_to_pixel(tile_position)
+
+
 func tween_unit_to_tile(combatant_id: String, tile: Vector2i, duration: float) -> Signal:
 	var marker: Control = _unit_markers.get(combatant_id) as Control
 	if marker == null or not is_instance_valid(marker):
@@ -287,6 +296,10 @@ func flash_unit(combatant_id: String, color: Color, duration: float) -> Signal:
 
 
 func _tile_to_pixel(tile: Vector2i) -> Vector2:
+	return _tile_float_to_pixel(Vector2(tile))
+
+
+func _tile_float_to_pixel(tile: Vector2) -> Vector2:
 	return Vector2(tile.x * (TILE_SIZE + GAP), tile.y * (TILE_SIZE + GAP))
 
 

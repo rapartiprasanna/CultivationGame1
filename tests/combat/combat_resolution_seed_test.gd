@@ -11,6 +11,7 @@ func _initialize() -> void:
 	failures.append_array(_test_block_chain_merge())
 	failures.append_array(_test_walk_collision_path())
 	failures.append_array(_test_npc_approach_queues_and_lands_punch())
+	failures.append_array(_test_turn_manager_continuous_walk_punch())
 	failures.append_array(_test_aggressive_fill_handles_target_tile_preview())
 	failures.append_array(_test_live_repath_around_stationary_blocker())
 	failures.append_array(_test_same_tick_movement_chain_remains_legal())
@@ -150,10 +151,88 @@ func _test_npc_approach_queues_and_lands_punch() -> PackedStringArray:
 
 	if queued_punches < 1:
 		failures.append("6-point NPC should queue a Punch after approaching 3 tiles")
-	if not GridUtils.is_melee_adjacent(enemy.grid_position, player.grid_position):
-		failures.append("NPC should finish its approach adjacent to the player")
+	## Continuous resolve: stop in punch range (≤1.5). Prefer world_position — rounded
+	## grid tiles can read as Chebyshev 2 while float distance is still ≤1.5.
+	var enemy_pos: Vector2 = enemy.world_position
+	var player_pos: Vector2 = player.world_position
+	if enemy_pos == Vector2.ZERO:
+		enemy_pos = Vector2(enemy.grid_position)
+	if player_pos == Vector2.ZERO:
+		player_pos = Vector2(player.grid_position)
+	if enemy_pos.distance_to(player_pos) > CombatContinuousSimEngine.PUNCH_RANGE + 0.05:
+		failures.append(
+			"NPC should finish its approach in punch range (dist=%.3f)"
+			% enemy_pos.distance_to(player_pos)
+		)
 	if player.current_health >= player.max_health:
 		failures.append("NPC's queued Punch should land after its approach")
+	manager.free()
+	return failures
+
+
+func _test_turn_manager_continuous_walk_punch() -> PackedStringArray:
+	## Direction 2 §4.9 step 6: lock_in resolves via continuous sim (mutates HP/pos).
+	var failures: PackedStringArray = []
+	var player := CombatantState.new()
+	player.combatant_id = "player"
+	player.display_name = "Player"
+	player.is_player = true
+	player.swiftness = 10
+	player.might = 15
+	player.physique = 12
+	player.max_health = 100
+	player.current_health = 100
+	player.grid_position = Vector2i(0, 0)
+	player.default_mode = CombatEnums.DefaultMode.DEFENSIVE
+
+	var enemy := CombatantState.new()
+	enemy.combatant_id = "enemy"
+	enemy.display_name = "Bandit"
+	enemy.swiftness = 6
+	enemy.might = 6
+	enemy.physique = 8
+	enemy.max_health = 40
+	enemy.current_health = 40
+	enemy.grid_position = Vector2i(2, 0)
+	enemy.default_mode = CombatEnums.DefaultMode.DEFENSIVE
+
+	var manager := CombatTurnManager.new()
+	manager._register_starter_actions()
+	var enemies: Array[CombatantState] = [enemy]
+	manager.setup_demo_encounter(player, enemies)
+
+	var walk := manager.get_action(ActionLibrary.WALK_ID)
+	var punch := manager.get_action(ActionLibrary.PUNCH_ID)
+	var queued_walk := QueuedCombatAction.new()
+	queued_walk.action = walk
+	queued_walk.movement_intent = CombatEnums.MovementIntent.GO_TO_TILE
+	queued_walk.movement_point_budget = 1
+	queued_walk.target_grid_position = Vector2i(1, 0)
+	queued_walk.movement_path = [Vector2i(1, 0)]
+	manager.queue_action_for_player(queued_walk)
+
+	var queued_punch := QueuedCombatAction.new()
+	queued_punch.action = punch
+	queued_punch.target_combatant_id = enemy.combatant_id
+	manager.queue_action_for_player(queued_punch)
+
+	var playback_result := {"got": false, "sample_count": 0}
+	manager.continuous_resolution_playback_requested.connect(
+		func(samples: Array, _events: Array, _starts: Dictionary) -> void:
+			playback_result["got"] = true
+			playback_result["sample_count"] = samples.size()
+	)
+
+	manager.lock_in_turn()
+
+	if not bool(playback_result["got"]):
+		failures.append("lock_in should emit continuous_resolution_playback_requested")
+	if int(playback_result["sample_count"]) < 2:
+		failures.append("continuous playback should include sample keyframes")
+	if player.grid_position == Vector2i(0, 0):
+		failures.append("continuous walk should move player off start tile")
+	if enemy.current_health >= enemy.max_health:
+		failures.append("continuous punch should damage the enemy")
 	manager.free()
 	return failures
 

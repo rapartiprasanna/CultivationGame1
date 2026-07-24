@@ -8,7 +8,8 @@ Design docs and AI context for CultivationGame1. The playable Godot project is t
 | [architecture.md](architecture.md) | Godot layout, patterns, wired vs stub |
 | [implementation-plan.md](implementation-plan.md) | Completed work, phased roadmap, next tasks |
 | [dialogue_ui_hierarchy.md](dialogue_ui_hierarchy.md) | Canonical VN dialogue scene tree (thin view); C2b target |
-| [combat-directions.md](combat-directions.md) | Combat redesign decision record: adopted Direction 1 (Phase C5b), point-economy + realm-tier cost scaling rules, Direction 2 upgrade spec, archived alternatives |
+| [combat-directions.md](combat-directions.md) | Combat redesign decision record: Direction 1/C5b, Direction 2 spec, §4.11 grid-vs-open reassessment, archived alternatives |
+| [combat-battle-map-design.md](combat-battle-map-design.md) | Size-agnostic battle map + drag-pan design (viewport ≠ map); rooms/pathways; phased S/M/L — design only |
 | [expansion-guide.md](expansion-guide.md) | How to add dialogue, characters, hub spots, techniques, flags |
 | [cultivation_progression_system.md](cultivation_progression_system.md) | Realm curve + damage mitigation design |
 

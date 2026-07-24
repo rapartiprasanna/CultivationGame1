@@ -1,6 +1,9 @@
 class_name CombatTimeline
 extends RefCounted
 
+## Deprecated for production (§4.9 step 6): continuous sim uses per-fighter cursors.
+## Retained for archived CombatResolutionEngine seed tests.
+
 var events: Array[CombatTimelineEvent] = []
 
 

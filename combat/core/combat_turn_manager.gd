@@ -6,9 +6,15 @@ signal queue_updated(combatant_id: String)
 signal combat_log_message(message: String)
 signal combat_finished(player_won: bool)
 signal planning_started(turn_number: int)
-## Fired after logic resolve; arena plays visuals then calls notify_playback_finished().
+## Deprecated tile-step playback (C5). Prefer continuous_resolution_playback_requested.
 signal resolution_playback_requested(
 	steps: Array[CombatPlaybackStep],
+	start_positions: Dictionary
+)
+## Direction 2 continuous resolve → arena `CombatContinuousPlayback`.
+signal continuous_resolution_playback_requested(
+	samples: Array,
+	combat_events: Array,
 	start_positions: Dictionary
 )
 signal resolution_finished(turn_number: int)
@@ -24,9 +30,12 @@ var turn_duration_seconds: float = TurnPacingCalculator.DEMO_TURN_DURATION_SECON
 
 var combatants: Array[CombatantState] = []
 var player_combatant_id: String = ""
+## Deprecated (§4.9 step 6): retained unused; continuous sim replaced timeline resolve.
 var timeline: CombatTimeline = CombatTimeline.new()
 var action_catalog: Dictionary = {}
+## Deprecated (§4.9 step 6): retained for archived seed tests; TurnManager uses continuous.
 var resolution_engine: CombatResolutionEngine = CombatResolutionEngine.new()
+var continuous_sim_engine: CombatContinuousSimEngine = CombatContinuousSimEngine.new()
 
 ## When true, resolution completed but win/loss / next planning is deferred for interludes.
 var _awaiting_resolution_continue: bool = false
@@ -177,20 +186,23 @@ func lock_in_turn() -> void:
 	_generate_npc_queues()
 	_apply_default_leftover_fill()
 	_set_phase(CombatEnums.CombatPhase.RESOLVING)
-	_build_global_timeline()
+	turn_duration_seconds = TurnPacingCalculator.get_turn_duration(
+		combatants,
+		_count_total_actions()
+	)
 
+	## Snapshot start positions in float tile units for continuous playback.
 	var start_positions: Dictionary = {}
 	for combatant in combatants:
-		start_positions[combatant.combatant_id] = combatant.grid_position
+		start_positions[combatant.combatant_id] = Vector2(combatant.grid_position)
 
-	_suppress_resolution_logs = true
-	resolution_engine.resolve(combatants, timeline, grid_size, action_catalog)
-	_suppress_resolution_logs = false
+	continuous_sim_engine.simulate(combatants, turn_duration_seconds, grid_size)
 
 	_awaiting_playback = true
-	var steps: Array[CombatPlaybackStep] = resolution_engine.playback_steps.duplicate()
-	_record_last_turn_planning_hints(start_positions, steps)
-	resolution_playback_requested.emit(steps, start_positions)
+	var samples: Array = continuous_sim_engine.samples.duplicate()
+	var combat_events: Array = continuous_sim_engine.combat_events.duplicate()
+	_record_last_turn_planning_hints_continuous(start_positions, samples, combat_events)
+	continuous_resolution_playback_requested.emit(samples, combat_events, start_positions)
 
 
 ## Arena calls this after C5 visual replay completes (or immediately if skipped).
@@ -460,6 +472,7 @@ func _get_melee_approach_path(
 	return path
 
 
+## Deprecated (§4.9 step 6): timeline no longer used by lock_in_turn.
 func _build_global_timeline() -> void:
 	timeline.clear()
 	turn_duration_seconds = TurnPacingCalculator.get_turn_duration(combatants, _count_total_actions())
@@ -469,23 +482,32 @@ func _build_global_timeline() -> void:
 	timeline.sort_events()
 
 
-## After resolve: store last-turn start + trail so planning can show enemy ghosts.
-func _record_last_turn_planning_hints(
+## After continuous resolve: store last-turn start + trail so planning can show enemy ghosts.
+func _record_last_turn_planning_hints_continuous(
 	start_positions: Dictionary,
-	steps: Array[CombatPlaybackStep]
+	samples: Array,
+	combat_events: Array
 ) -> void:
 	for combatant in combatants:
 		if not start_positions.has(combatant.combatant_id):
 			combatant.has_last_turn_ghost = false
 			combatant.last_turn_movement_trail.clear()
 			continue
-		var start_tile: Vector2i = start_positions[combatant.combatant_id] as Vector2i
+		var start_tile := _start_position_as_tile(start_positions[combatant.combatant_id])
 		combatant.record_last_turn_motion(
 			start_tile,
-			extract_movement_trail(combatant.combatant_id, steps)
+			extract_continuous_movement_trail(combatant.combatant_id, samples, combat_events)
 		)
 
 
+static func _start_position_as_tile(value: Variant) -> Vector2i:
+	if value is Vector2:
+		var pos: Vector2 = value
+		return Vector2i(roundi(pos.x), roundi(pos.y))
+	return value as Vector2i
+
+
+## Deprecated tile-step trail helper (archived tests / old playback steps).
 static func extract_movement_trail(
 	combatant_id: String,
 	steps: Array[CombatPlaybackStep]
@@ -499,6 +521,39 @@ static func extract_movement_trail(
 			or step.kind == CombatEnums.PlaybackStepKind.BLINK
 		):
 			trail.append(step.tile)
+	return trail
+
+
+## Continuous trail: rounded tiles visited across samples, plus blink landings.
+static func extract_continuous_movement_trail(
+	combatant_id: String,
+	samples: Array,
+	combat_events: Array = []
+) -> Array[Vector2i]:
+	var trail: Array[Vector2i] = []
+	var last_tile := Vector2i(-9999, -9999)
+	for sample_variant in samples:
+		var sample: CombatContinuousSimEngine.Sample = sample_variant
+		if sample == null or not sample.positions.has(combatant_id):
+			continue
+		var pos: Vector2 = sample.positions[combatant_id]
+		var tile := Vector2i(roundi(pos.x), roundi(pos.y))
+		if tile == last_tile:
+			continue
+		if last_tile != Vector2i(-9999, -9999):
+			trail.append(tile)
+		last_tile = tile
+	for event_variant in combat_events:
+		var event: CombatContinuousSimEngine.CombatEvent = event_variant
+		if event == null:
+			continue
+		if event.kind != "blink" and event.kind != "teleport":
+			continue
+		if event.attacker_id != combatant_id:
+			continue
+		var blink_tile := Vector2i(roundi(event.to_position.x), roundi(event.to_position.y))
+		if not trail.has(blink_tile):
+			trail.append(blink_tile)
 	return trail
 
 

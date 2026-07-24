@@ -255,10 +255,14 @@ Not the full wall-clock scrub — just enough motion to sell the timeline model:
 
 **Exit checkpoint:** playtest 1v1 + 1v2 after C5b. Planning feels great → evaluate Direction 2 upgrade (`combat-directions.md` §4). Still feels like homework → re-read archived Directions 3/4 before authoring more techniques.
 
-**Direction 2 spike (§4.9 step 1) 🟡** — disconnected continuous-sim skeleton (not production):
-- [x] `CombatContinuousSimEngine` (`combat/core/combat_continuous_sim_engine.gd`) — fixed-dt loop (60 ticks / 3 s), per-fighter cursors, float Walk/`GO_TO_TILE`, sample stream; pure RefCounted; **not** wired into `CombatTurnManager`.
-- [x] Headless seed: `tests/combat/combat_continuous_sim_seed_test.gd`.
-- [ ] Later migration steps (§4.9 2–6): steering/separation, damage radii, blocks/interrupts, substitution, playback interpolator, swap behind TurnManager.
+**Direction 2 continuous sim (§4.9 steps 1–6) ✅** — production resolve via continuous engine:
+- [x] `CombatContinuousSimEngine` (`combat/core/combat_continuous_sim_engine.gd`) — fixed-dt loop (60 ticks / 3 s), per-fighter cursors, float Walk/`GO_TO_TILE`, sample stream; pure RefCounted.
+- [x] §4.9 step 2: movement intents → steering (`GO_TO_TILE` / `APPROACH_TARGET` / `RETREAT_FROM_TARGET`), circle separation (r≈0.45), early-goal stop + floating leftover (floor).
+- [x] §4.9 step 3: punch Euclidean hit (≤1.5), beam segment hit (≤0.5), active block windows → `DamageCalculator`, windup/duration interrupts + floating refunds, `combat_events` stream; mutates `CombatantState.current_health`.
+- [x] §4.9 step 4: out-of-range substitution (AGGRESSIVE chase / DEFENSIVE block), `_try_close_with_floating` continuous steps, real `CombatantState.floating_points` grants/spends, end-of-sim float expiry.
+- [x] Headless seed: `tests/combat/combat_continuous_sim_seed_test.gd` (walk, approach, retreat, separation, punch hit/miss, block mitigation, windup interrupt, substitution/float close/early refund/expiry, Blink/teleport, determinism incl. damage).
+- [x] §4.9 step 5: `CombatContinuousPlayback` interpolator (`combat/ui/combat_continuous_playback.gd`) — lerp between sample keyframes, fire `combat_events` after sample N positions, blink snap (hold during segment), pause/resume/cancel/`step_boundary` mapped to tick indices; `CombatGridView.set_unit_world_position`; headless `tests/combat/combat_continuous_playback_seed_test.gd`.
+- [x] §4.9 step 6: swap continuous engine behind `CombatTurnManager` (public planning/queue/interlude API unchanged); emit `continuous_resolution_playback_requested`; arena wires `CombatContinuousPlayback`. Old `CombatResolutionEngine` / `CombatTimeline` retained unused by TurnManager (archived seed tests still call them directly).
 
 #### C6. Shop + inventory (was step 11 — demoted behind loop-critical work) ✅
 - [x] Item resources + inventory on `PlayerProfile` (`ItemData`, `spirit_stones`, `inventory` dict)
@@ -439,17 +443,19 @@ Reference `system-prompt.md` §6.
 Phase C demo loop (C1–C7) is built. Pick up from:
 
 ```
-1. Manual C5b exit playtest (1v1 Mountain Gate + 1v2 Outer Slope) — decide whether Direction 2 continues
-2. Direction 2 §4.9 step 2 (steering + separation on the spike engine) OR NPC beam AI (friendly_fire_policy)
-3. Optional Phase D feel: hub map scroll light pan, or second day-costing hub activity
+1. Manual C5b + Direction 2 playtest (1v1 Mountain Gate + 1v2 Outer Slope) — validate continuous resolve feel
+2. NPC beam AI OR optional combat battle-map size + pan + clamped zoom (`combat-battle-map-design.md` §0)
+3. Phase D hub map scroll / dating / exam minigames
 ```
 
 **Key files to open:**
-- `combat/core/combat_continuous_sim_engine.gd` + `docs/manifest/combat-directions.md` §4
-- `combat/core/combat_turn_manager.gd` (NPC beam AI, if chosen)
-- `docs/manifest/implementation-plan.md` (Phase D / Direction 2)
+- `combat/core/combat_continuous_sim_engine.gd` + `combat/ui/combat_continuous_playback.gd` + `combat/core/combat_turn_manager.gd`
+- `docs/manifest/combat-directions.md` §4 / §4.11
+- `docs/manifest/combat-battle-map-design.md` (PO decisions locked)
+- `combat/core/grid_utils.gd` (8-way / diagonal walk)
+- `docs/manifest/implementation-plan.md` (Phase D)
 
-Settings (C7) + shop (C6) are live. Direction 2 spike is disconnected — production combat still uses the tile resolver.
+Settings (C7) + shop (C6) are live. Direction 2 §4.9 steps 1–6 complete — production resolve uses continuous sim; old tile engine retained unused.
 
 ---
 
@@ -506,4 +512,4 @@ Reference `system-prompt.md` §4.11 for algorithm.
 
 Copy into next chat:
 
-> **Project:** CultivationGame1 (Godot 4.6) at `~/Documents/GodotGames/cultivation-game-1`. Design docs in `docs/manifest/` (`system-prompt.md`, `architecture.md`, `implementation-plan.md`, `combat-directions.md`). Phase A–B combat, File Select, C1–C3b intro spine, deferred scene navigation (`navigate_to`), **C4 calendar/chronicle**, **C5/C5b combat playback polish** (incl. dim resolution borders), **C6 shop + inventory**, and **C7 settings** (Master volume + Fullscreen in global meta) are built. Direction 2 §4.9 step 1 spike (`CombatContinuousSimEngine`) exists but is **not** wired into production. Next: C5b exit playtest → Direction 2 step 2 or NPC beam AI; Phase D hub map scroll / dating / exam minigames.
+> **Project:** CultivationGame1 (Godot 4.6) at `~/Documents/GodotGames/cultivation-game-1`. Design docs in `docs/manifest/` (`system-prompt.md`, `architecture.md`, `implementation-plan.md`, `combat-directions.md`). Phase A–B combat, File Select, C1–C3b intro spine, deferred scene navigation (`navigate_to`), **C4 calendar/chronicle**, **C5/C5b combat playback polish** (incl. dim resolution borders), **C6 shop + inventory**, and **C7 settings** (Master volume + Fullscreen in global meta) are built. Direction 2 §4.9 steps 1–6 complete — production resolve uses `CombatContinuousSimEngine` + `CombatContinuousPlayback` (old tile engine retained unused). Next: continuous resolve playtest → NPC beam AI or battle-map pan/zoom; Phase D hub map scroll / dating / exam minigames.

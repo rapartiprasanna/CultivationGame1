@@ -204,15 +204,40 @@ windup/duration window; block windows become time intervals on the fighter's loc
 1. Spike branch: sim loop skeleton (ticks, per-fighter cursors, float walk, no combat).
 2. Port movement intents → steering; visual check via sampled playback.
 3. Port damage events (punch radius, beam segment), blocks, interrupts.
-4. Port substitution + floating refunds.
-5. Port/extend seed tests; add determinism test.
-6. Swap engines behind `CombatTurnManager` (its public API doesn't change); delete timeline.
+4. Port substitution + floating refunds (+ seed/determinism coverage alongside).
+5. Playback interpolator (`CombatContinuousPlayback`): sample lerp + event ticks; pause/`step_boundary` ↔ tick indices. Keep tile `CombatResolutionPlayback` until step 6.
+6. ✅ Swap engines behind `CombatTurnManager` (public API unchanged); emit continuous playback signal. Old timeline/tile engine retained unused (not deleted).
 
 ### 4.10 Risks
 - Collision jostle tuning (units orbiting each other) — mitigate with generous stop radii.
 - Readability: continuous positions can feel mushy on a grid overlay — keep planning
   strictly tile-snapped, only resolution slides.
 - Test surface reset — budget as much time for test porting as for the engine.
+
+### 4.11 OPEN — Grid planning aid vs fully open continuous space (reassess)
+
+**Context (2026-07-24):** Walk pathing is moving to **8-way / diagonal** steps (Chebyshev
+BFS; see `GridUtils`). Direction 2 already simulates float positions and Euclidean radii.
+The product question is whether to **keep a tile grid for planning/targeting** or eventually
+**drop tiles** and use a fully open plane (click anywhere; actions use continuous ranges /
+cones / angles only).
+
+| Keep tile planning (current Direction 1–2 path) | Fully open continuous |
+|-------------------------------------------------|------------------------|
+| Clear click targets; easy threat rings / ghosts | Feels more natural / less board-game |
+| Point budget maps cleanly to tiles | Harder UX: “where can I stand?” needs range discs |
+| Demo + catalogs already tile-authored | More AI / pathing / obstacle complexity |
+| D2 still uses grid as planning aid | Overlaps Zelda-like feel we rejected for *real-time*, but turn-based open space is different |
+
+**Interim decision:** keep the grid for planning; allow diagonal tile steps; let D2 own
+continuous resolution. **Do not remove the tile system** until after D2 is playable and a
+focused playtest compares “snap-to-tile click” vs “free click + radius preview.”
+
+**When to reopen:** after Direction 2 swap + battle-map pan/zoom; if players still feel
+movement is sticky/artificial despite float resolution and diagonals.
+
+**Related:** `combat-battle-map-design.md` (pan/zoom after D2); production `GridUtils`
+8-way pathing.
 
 ---
 

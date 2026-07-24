@@ -1,6 +1,10 @@
 class_name CombatResolutionEngine
 extends RefCounted
 
+## Deprecated for production (§4.9 step 6): CombatTurnManager now resolves via
+## CombatContinuousSimEngine. Retained for archived headless seed tests that call
+## resolve() directly. Do not wire new production paths through this class.
+
 ## Full turn resolution: block windows, simultaneous damage, interrupts,
 ## movement collision, and aggressive/defensive out-of-range substitution.
 
