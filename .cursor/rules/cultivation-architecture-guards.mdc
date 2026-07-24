@@ -1,0 +1,29 @@
+---
+description: Hard architecture invariants for CultivationGame1 (navigation, catalogs, dialogue shell, combat resolve)
+globs: "**/*.{gd,tscn}"
+alwaysApply: false
+---
+
+# Cultivation Architecture Guards
+
+Short checklist for gameplay code. Full detail: `docs/manifest/architecture.md`, `system-prompt.md`.
+
+## Navigation
+
+- Scene changes: only `GameStateManager.navigate_to` (deferred)
+- Never `change_scene_to_file` from `finish_dialogue` / `finish_combat` / interlude handlers
+
+## Views & content
+
+- Views use GameStateManager / resources; no narrative text hardcoding in layout nodes (manifest §5)
+- Catalogs for dialogue / hub / encounters / shop — data-driven content
+
+## Dialogue UI
+
+- Follow `docs/manifest/dialogue_ui_hierarchy.md`
+- Do not invent alternate textbox trees
+
+## Combat resolve (production)
+
+- Production: `CombatContinuousSimEngine` + `CombatContinuousPlayback`
+- Old `CombatResolutionEngine` / `CombatTimeline` = archived seeds only
